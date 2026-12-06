@@ -105,7 +105,36 @@ namespace WatchTorrent.ViewModels
         {
             if (Player is not { } player) return false;
             _rateTransition ??= new PlaybackRateTransition(value => Player == player && player.SetRate(value) == 0, player.Rate);
-            return _rateTransition.Set(rate);
+            var changed = _rateTransition.Set(rate);
+            OnPropertyChanged(nameof(CurrentPlaybackRate));
+            OnPropertyChanged(nameof(PlaybackRateText));
+            return changed;
+        }
+
+        private static readonly double[] PipSpeedPresets = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0 };
+
+        public double CurrentPlaybackRate => Math.Round(_rateTransition?.Target ?? Player?.Rate ?? 1.0, 2);
+
+        public string PlaybackRateText => $"{CurrentPlaybackRate:0.##}×";
+
+        public void ApplySpeed(double rate)
+        {
+            if (Player == null) return;
+            var clamped = Math.Clamp(Math.Round(rate, 2), 0.25, 2.0);
+            EndHoldSpeed();
+            if (Session != null) Session.Command("rate", (long)Math.Round(clamped * 1000));
+            else SetPlaybackRate((float)clamped);
+        }
+
+        public void CycleSpeed(int direction)
+        {
+            var current = CurrentPlaybackRate;
+            const double epsilon = 0.01;
+            int index = direction > 0
+                ? Array.FindIndex(PipSpeedPresets, r => r > current + epsilon)
+                : Array.FindLastIndex(PipSpeedPresets, r => r < current - epsilon);
+            if (index < 0) index = direction > 0 ? 0 : PipSpeedPresets.Length - 1;
+            ApplySpeed(PipSpeedPresets[index]);
         }
         private string? _infoHash;
         private DownloadItem? _item;
@@ -371,14 +400,28 @@ namespace WatchTorrent.ViewModels
         public string PositionText
         {
             get => L.Get(_positionText);
-            private set => SetProperty(ref _positionText, value);
+            private set
+            {
+                if (SetProperty(ref _positionText, value))
+                {
+                    OnPropertyChanged(nameof(PipTimestamp));
+                }
+            }
         }
 
         public string DurationText
         {
             get => L.Get(_durationText);
-            private set => SetProperty(ref _durationText, value);
+            private set
+            {
+                if (SetProperty(ref _durationText, value))
+                {
+                    OnPropertyChanged(nameof(PipTimestamp));
+                }
+            }
         }
+
+        public string PipTimestamp => $"{PositionText} / {DurationText}";
 
         /// <summary>Stream holati: tezlik, peerlar, faylning yuklangan qismi.</summary>
         public string StreamInfo
@@ -467,7 +510,14 @@ namespace WatchTorrent.ViewModels
             else
             {
                 // Windows: LibVLC aynan shu VideoView swapchain'i bilan yaratilishi shart.
-                _libVLC = new LibVLC(enableDebugLogs: false, BaseOptions.Concat(platformOptions).ToArray());
+                var options = BaseOptions.Concat(platformOptions);
+#if WINDOWS
+                if (NvidiaSuperResolution.IsSupported && AppSettings.NvidiaSuperResolution)
+                {
+                    options = options.Append("--d3d11-upscale-mode=super");
+                }
+#endif
+                _libVLC = new LibVLC(enableDebugLogs: false, options.ToArray());
                 _ownsLibVLC = true;
             }
 
@@ -684,7 +734,35 @@ namespace WatchTorrent.ViewModels
             EndHoldSpeed();
             if (Session != null) { Session.Command("pause"); return; }
 
-            Player?.SetPause(true);
+            if (Player is { } player && _hasStartedPlaying)
+            {
+                player.SetPause(true);
+                IsPlaying = false;
+            }
+        }
+
+        public void Play()
+        {
+            EndHoldSpeed();
+            if (Session != null) { Session.Command("play"); return; }
+
+            var player = Player;
+            if (player == null || !_hasStartedPlaying)
+            {
+                return;
+            }
+
+            if (player.State == VLCState.Ended)
+            {
+                player.Stop();
+                player.Play(_media!);
+            }
+            else
+            {
+                player.SetPause(false);
+            }
+
+            IsPlaying = true;
         }
 
         /// <summary>

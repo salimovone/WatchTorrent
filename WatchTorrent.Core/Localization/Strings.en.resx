@@ -965,4 +965,6 @@ View download progress in Downloads.</value>
   <data name="DesktopCloudflareHelp" xml:space="preserve"><value>Try another internet connection and check that your computer's date and time are correct.</value></data>
   <data name="SubtitleLoadFailed" xml:space="preserve"><value>Could not load the subtitle file.</value></data>
   <data name="ExitPip" xml:space="preserve"><value>Exit picture-in-picture</value></data>
+  <data name="NvidiaSuperResolution" xml:space="preserve"><value>NVIDIA Super Resolution</value></data>
+  <data name="SettingsNvidiaSuperResolutionHelp" xml:space="preserve"><value>Upscales video on supported NVIDIA RTX graphics cards. Applies from the next video opened.</value></data>
 </root>

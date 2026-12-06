@@ -2,7 +2,8 @@
   <Package Name="WatchTorrent" Manufacturer="WatchTorrent contributors"
            Version="$(var.WatchTorrentVersion)" Scope="perUser"
            UpgradeCode="690D6950-B47E-4525-9FEB-5C1F35BDA810">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of WatchTorrent is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of WatchTorrent is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="WatchTorrentIcon" SourceFile="$(var.WatchTorrentIconDir)\watchtorrent.ico" />
     <Property Id="ARPPRODUCTICON" Value="WatchTorrentIcon" />

@@ -150,12 +150,12 @@ namespace WatchTorrent.Services
             }
 
             _aspectRatio = aspectRatio;
-            if (IsActive && _appWindow != null)
+            if (IsActive && !_isPipFullScreen && _appWindow != null)
             {
                 var clamped = ClampAspect(aspectRatio);
                 if (Math.Abs(clamped - _appliedAspect) > 0.01)
                 {
-                    ApplyPipBounds(_appWindow, clamped, repositionToCorner: false);
+                    ApplyPipBounds(_appWindow, clamped, initialOpen: false);
                     UpdateNonClientResizeRegions(_appWindow);
                 }
             }
@@ -205,9 +205,14 @@ namespace WatchTorrent.Services
             }
 
             _wasFullScreen = appWindow.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen;
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
             _updatingPresenter = true;
+            SetWindowTransitionsDisabled(hwnd, true);
             try
             {
+                _savedBackdrop = window.SystemBackdrop;
+                window.SystemBackdrop = null;
+
                 if (_wasFullScreen)
                 {
                     appWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped);
@@ -215,6 +220,8 @@ namespace WatchTorrent.Services
 
                 _savedBounds = new global::Windows.Graphics.RectInt32(
                     appWindow.Position.X, appWindow.Position.Y, appWindow.Size.Width, appWindow.Size.Height);
+
+                HideWindowChrome(window, appWindow);
 
                 if (appWindow.Presenter.Kind != Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped)
                 {
@@ -236,12 +243,17 @@ namespace WatchTorrent.Services
                     presenter.PreferredMinimumHeight = (int)Math.Round(MinClientDipHeight * scale);
                 }
 
+                _isPipFullScreen = false;
+                _inSizeMove = false;
+                _dragPending = false;
+                _deferredPipBounds = null;
                 AttachSubclass(window);
-                ApplyPipBounds(appWindow, ClampAspect(_aspectRatio), repositionToCorner: true);
+                ApplyPipBounds(appWindow, ClampAspect(_aspectRatio), initialOpen: true);
                 UpdateNonClientResizeRegions(appWindow);
             }
             finally
             {
+                SetWindowTransitionsDisabled(hwnd, false);
                 _updatingPresenter = false;
             }
 
@@ -403,13 +415,21 @@ namespace WatchTorrent.Services
             }
         }
 #elif WINDOWS
-        private const double DefaultClientDipWidth = 440.0;
-        private const double MinClientDipWidth = 240.0;
-        private const double MinClientDipHeight = 100.0;
+        private const double MinClientDipWidth = 136.0;
+        private const double MinClientDipHeight = 80.0;
+        private const string PrefPipLeft = "PipWinLeft";
+        private const string PrefPipTop = "PipWinTop";
+        private const string PrefPipWidth = "PipWinWidth";
+        private const string PrefPipHeight = "PipWinHeight";
         private const uint WmGetMinMaxInfo = 0x0024;
         private const uint WmNcLButtonDown = 0x00A1;
         private const uint WmSizing = 0x0214;
+        private const uint WmEnterSizeMove = 0x0231;
+        private const uint WmExitSizeMove = 0x0232;
         private const int HtCaption = 2;
+        private const int VkLButton = 0x01;
+        private const int VkControl = 0x11;
+        private const int DwmwaTransitionsForceDisabled = 3;
         internal const int HitLeft = 10;
         internal const int HitRight = 11;
         internal const int HitTop = 12;
@@ -422,15 +442,31 @@ namespace WatchTorrent.Services
 
         private static Microsoft.UI.Windowing.AppWindow? _appWindow;
         private static global::Windows.Graphics.RectInt32? _savedBounds;
+        private static global::Windows.Graphics.RectInt32? _deferredPipBounds;
+        private static Microsoft.UI.Xaml.Media.SystemBackdrop? _savedBackdrop;
+        private static readonly List<(Microsoft.UI.Xaml.UIElement Element, Microsoft.UI.Xaml.Controls.RowDefinition? Row)> _hiddenChrome = [];
+        private static readonly List<(Microsoft.UI.Xaml.FrameworkElement Element, Microsoft.UI.Xaml.Thickness SavedMargin, long Token)> _guardedContentGrids = [];
+        private static bool _suppressMarginGuard;
+        private static bool _inSizeMove;
+        private static bool _dragPending;
+        private static int _dragFrameW;
+        private static int _dragFrameH;
+        private static double _dragAspect = 16 / 9.0;
+        private static double _dragMinW;
+        private static double _dragMaxW;
+        private static double _dragScale = 1.0;
         private static int? _savedMinWidth;
         private static int? _savedMinHeight;
         private static bool _wasFullScreen;
+        private static bool _isPipFullScreen;
         private static bool _isEnabled;
         private static bool _updatingPresenter;
         private static double _aspectRatio = 16 / 9.0;
         private static double _appliedAspect;
         private static double _customClientWidthDip;
         private static IntPtr _subclassedHwnd;
+
+        internal static bool IsPipFullScreen => IsActive && _isPipFullScreen;
 
         private static bool WindowsSupported =>
             DeviceInfo.Current.Idiom == DeviceIdiom.Desktop;
@@ -447,43 +483,234 @@ namespace WatchTorrent.Services
         private static double ClampAspect(double aspectRatio) =>
             Math.Clamp(aspectRatio > 0 ? aspectRatio : 16 / 9.0, 0.4, 3.0);
 
-        internal static void BeginDragMove()
+        private static void SetWindowTransitionsDisabled(IntPtr hwnd, bool disabled)
         {
-            if (!IsActive || _subclassedHwnd == IntPtr.Zero) return;
-            ReleaseCapture();
-            SendMessage(_subclassedHwnd, WmNcLButtonDown, new IntPtr(HtCaption), IntPtr.Zero);
+            if (hwnd == IntPtr.Zero) return;
+            try
+            {
+                var value = disabled ? 1 : 0;
+                DwmSetWindowAttribute(hwnd, DwmwaTransitionsForceDisabled, ref value, sizeof(int));
+            }
+            catch
+            {
+            }
         }
+
+        internal static void TogglePipFullScreen()
+        {
+            if (!IsActive || _appWindow is not { } appWindow) return;
+
+            var hwnd = _subclassedHwnd != IntPtr.Zero ? _subclassedHwnd : (GetPlatformWindow() is { } w ? WinRT.Interop.WindowNative.GetWindowHandle(w) : IntPtr.Zero);
+            _updatingPresenter = true;
+            SetWindowTransitionsDisabled(hwnd, true);
+            try
+            {
+                if (!_isPipFullScreen)
+                {
+                    _deferredPipBounds = new global::Windows.Graphics.RectInt32(
+                        appWindow.Position.X, appWindow.Position.Y, appWindow.Size.Width, appWindow.Size.Height);
+                    ClearNonClientResizeRegions(appWindow);
+                    appWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen);
+                    _isPipFullScreen = true;
+                }
+                else
+                {
+                    appWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped);
+                    if (appWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+                    {
+                        presenter.IsMinimizable = false;
+                        presenter.IsMaximizable = false;
+                        presenter.IsResizable = true;
+                        presenter.IsAlwaysOnTop = true;
+                        presenter.SetBorderAndTitleBar(hasBorder: true, hasTitleBar: false);
+                        var scale = GetWindowScale();
+                        presenter.PreferredMinimumWidth = (int)Math.Round(MinClientDipWidth * scale);
+                        presenter.PreferredMinimumHeight = (int)Math.Round(MinClientDipHeight * scale);
+                    }
+
+                    if (_deferredPipBounds is { Width: > 0, Height: > 0 } rect)
+                    {
+                        appWindow.MoveAndResize(rect);
+                    }
+
+                    _deferredPipBounds = null;
+                    _isPipFullScreen = false;
+                    UpdateNonClientResizeRegions(appWindow);
+                }
+            }
+            finally
+            {
+                SetWindowTransitionsDisabled(hwnd, false);
+                _updatingPresenter = false;
+            }
+
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
+
+        internal static void BeginDragMove() => EnqueueNcDrag(HtCaption, snapCtrlMove: true);
 
         internal static void BeginDragResize(int hitTest)
         {
-            if (!IsActive || _subclassedHwnd == IntPtr.Zero || hitTest < HitLeft || hitTest > HitBottomRight) return;
-            ReleaseCapture();
-            SendMessage(_subclassedHwnd, WmNcLButtonDown, new IntPtr(hitTest), IntPtr.Zero);
+            if (hitTest >= HitLeft && hitTest <= HitBottomRight)
+            {
+                EnqueueNcDrag(hitTest, snapCtrlMove: false);
+            }
         }
 
-        private static void ApplyPipBounds(Microsoft.UI.Windowing.AppWindow appWindow, double aspectRatio, bool repositionToCorner)
+        private static void EnqueueNcDrag(int hitTest, bool snapCtrlMove)
         {
-            var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+            if (!IsActive || _isPipFullScreen || _dragPending || _subclassedHwnd == IntPtr.Zero) return;
+            if ((GetAsyncKeyState(VkLButton) & 0x8000) == 0) return;
+            var window = GetPlatformWindow();
+            if (window?.DispatcherQueue is not { } dq) return;
+
+            _dragPending = true;
+            dq.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.High, () =>
+            {
+                _dragPending = false;
+                if (!IsActive || _isPipFullScreen || _subclassedHwnd == IntPtr.Zero || _appWindow is not { } appWindow) return;
+                if ((GetAsyncKeyState(VkLButton) & 0x8000) == 0) return;
+
+                var startX = appWindow.Position.X;
+                var startY = appWindow.Position.Y;
+                var lParam = GetCursorPos(out var pt)
+                    ? new IntPtr((pt.Y << 16) | (pt.X & 0xFFFF))
+                    : IntPtr.Zero;
+
+                ReleaseCapture();
+                SendMessage(_subclassedHwnd, WmNcLButtonDown, new IntPtr(hitTest), lParam);
+
+                if (snapCtrlMove && (GetAsyncKeyState(VkControl) & 0x8000) != 0)
+                {
+                    SnapAfterDrag(appWindow, startX, startY);
+                }
+
+                UpdateNonClientResizeRegions(appWindow);
+                SavePipPosition(appWindow);
+            });
+        }
+
+        private static void SnapAfterDrag(Microsoft.UI.Windowing.AppWindow appWindow, int startX, int startY)
+        {
+            var curX = appWindow.Position.X;
+            var curY = appWindow.Position.Y;
+            var deltaX = startX - curX;
+            var deltaY = startY - curY;
+            if (deltaX == 0 && deltaY == 0) return;
+
+            var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
+            var centerX = curX + appWindow.Size.Width / 2.0;
+            var centerY = curY + appWindow.Size.Height / 2.0;
+            var halfX = area.X + area.Width / 2.0;
+            var halfY = area.Y + area.Height / 2.0;
+
+            var topHalf = centerY < halfY;
+            var rightHalf = centerX >= halfX;
+
+            string dir = Math.Abs(deltaX) >= Math.Abs(deltaY)
+                ? (deltaX < 0 ? "right" : "left")
+                : (deltaY < 0 ? "down" : "up");
+
+            if (dir == "right") rightHalf = true;
+            else if (dir == "left") rightHalf = false;
+            else if (dir == "down") topHalf = false;
+            else if (dir == "up") topHalf = true;
+
+            var x = rightHalf ? area.X + area.Width - appWindow.Size.Width : area.X;
+            var y = topHalf ? area.Y : area.Y + area.Height - appWindow.Size.Height;
+            appWindow.Move(new global::Windows.Graphics.PointInt32(x, y));
+        }
+
+        private static void SavePipPosition(Microsoft.UI.Windowing.AppWindow appWindow)
+        {
+            if (!IsActive || _isPipFullScreen || appWindow.ClientSize.Width <= 0 || appWindow.ClientSize.Height <= 0) return;
+            Preferences.Default.Set(PrefPipLeft, appWindow.Position.X);
+            Preferences.Default.Set(PrefPipTop, appWindow.Position.Y);
+            Preferences.Default.Set(PrefPipWidth, appWindow.ClientSize.Width);
+            Preferences.Default.Set(PrefPipHeight, appWindow.ClientSize.Height);
+        }
+
+        private static void ApplyPipBounds(Microsoft.UI.Windowing.AppWindow appWindow, double aspectRatio, bool initialOpen)
+        {
             var scale = GetWindowScale();
-            var targetDipW = _customClientWidthDip > 0 ? _customClientWidthDip : DefaultClientDipWidth;
+            var minW = Math.Max(1, (int)Math.Round(MinClientDipWidth * scale));
+            var minH = Math.Max(1, (int)Math.Round(MinClientDipHeight * scale));
 
-            var maxDipW = Math.Max(MinClientDipWidth, (area.WorkArea.Width / scale) * 0.75);
-            var maxDipH = Math.Max(MinClientDipHeight, (area.WorkArea.Height / scale) * 0.75);
-            var dipW = Math.Clamp(targetDipW, MinClientDipWidth, maxDipW);
-            var dipH = dipW / aspectRatio;
-            if (dipH > maxDipH)
+            var savedLeft = Preferences.Default.Get(PrefPipLeft, int.MinValue);
+            var savedTop = Preferences.Default.Get(PrefPipTop, int.MinValue);
+            var savedW = Preferences.Default.Get(PrefPipWidth, 0);
+            var savedH = Preferences.Default.Get(PrefPipHeight, 0);
+
+            int clientW = 0;
+            int clientH = 0;
+            int targetX = 0;
+            int targetY = 0;
+            bool useSavedPlacement = false;
+
+            Microsoft.UI.Windowing.DisplayArea area;
+            if (initialOpen && savedLeft != int.MinValue && savedTop != int.MinValue && savedW > 0 && savedH > 0)
             {
-                dipH = maxDipH;
-                dipW = dipH * aspectRatio;
-            }
-            if (dipH < MinClientDipHeight)
-            {
-                dipH = MinClientDipHeight;
-                dipW = Math.Clamp(dipH * aspectRatio, MinClientDipWidth, maxDipW);
+                var center = new global::Windows.Graphics.PointInt32(savedLeft + savedW / 2, savedTop + savedH / 2);
+                area = Microsoft.UI.Windowing.DisplayArea.GetFromPoint(center, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+                var work = area.WorkArea;
+                if (center.X >= work.X && center.X <= work.X + work.Width && center.Y >= work.Y && center.Y <= work.Y + work.Height)
+                {
+                    clientH = Math.Clamp(savedH, minH, (int)Math.Round(work.Height * 0.85));
+                    clientW = Math.Max(minW, (int)Math.Round(clientH * aspectRatio));
+                    if (clientW > work.Width * 0.85)
+                    {
+                        clientW = (int)Math.Round(work.Width * 0.85);
+                        clientH = Math.Max(minH, (int)Math.Round(clientW / aspectRatio));
+                    }
+
+                    targetX = savedLeft;
+                    targetY = savedTop;
+                    // Firefox WIGGLE_ROOM right-edge snap
+                    var wiggle = (int)Math.Round(5 * scale);
+                    var rightEdge = work.X + work.Width;
+                    var distFromRight = rightEdge - (targetX + clientW);
+                    if (distFromRight > 0 && distFromRight <= wiggle + (savedW - clientW))
+                    {
+                        targetX += distFromRight;
+                    }
+                    useSavedPlacement = true;
+                }
             }
 
-            var clientW = Math.Max(1, (int)Math.Round(dipW * scale));
-            var clientH = Math.Max(1, (int)Math.Round(clientW / aspectRatio));
+            area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+            var screen = area.WorkArea;
+
+            if (!useSavedPlacement)
+            {
+                if (!initialOpen && _customClientWidthDip > 0)
+                {
+                    var maxW = (int)Math.Round(screen.Width * 0.85);
+                    var maxH = (int)Math.Round(screen.Height * 0.85);
+                    clientW = Math.Clamp((int)Math.Round(_customClientWidthDip * scale), minW, maxW);
+                    clientH = Math.Max(minH, (int)Math.Round(clientW / aspectRatio));
+                    if (clientH > maxH)
+                    {
+                        clientH = maxH;
+                        clientW = Math.Max(minW, (int)Math.Round(clientH * aspectRatio));
+                    }
+                }
+                else
+                {
+                    // Firefox default fitToScreen: max 1/3 screen width, max 1/4 screen height, bottom-right
+                    var maxW = Math.Max(minW, screen.Width / 3);
+                    var maxH = Math.Max(minH, screen.Height / 4);
+                    if (aspectRatio >= (double)maxW / maxH)
+                    {
+                        clientW = maxW;
+                        clientH = Math.Max(minH, (int)Math.Round(clientW / aspectRatio));
+                    }
+                    else
+                    {
+                        clientH = maxH;
+                        clientW = Math.Max(minW, (int)Math.Round(clientH * aspectRatio));
+                    }
+                }
+            }
 
             var prevRight = appWindow.Position.X + appWindow.Size.Width;
             var prevBottom = appWindow.Position.Y + appWindow.Size.Height;
@@ -496,20 +723,26 @@ namespace WatchTorrent.Services
                 var outerW = clientW + frameW;
                 var outerH = clientH + frameH;
 
-                var margin = (int)Math.Round(20 * scale);
-                int x;
-                int y;
-                if (repositionToCorner)
+                void ComputeClampedPosition(int w, int h, out int ox, out int oy)
                 {
-                    x = area.WorkArea.X + area.WorkArea.Width - outerW - margin;
-                    y = area.WorkArea.Y + area.WorkArea.Height - outerH - margin;
-                }
-                else
-                {
-                    x = Math.Clamp(prevRight - outerW, area.WorkArea.X, Math.Max(area.WorkArea.X, area.WorkArea.X + area.WorkArea.Width - outerW));
-                    y = Math.Clamp(prevBottom - outerH, area.WorkArea.Y, Math.Max(area.WorkArea.Y, area.WorkArea.Y + area.WorkArea.Height - outerH));
+                    if (useSavedPlacement)
+                    {
+                        ox = Math.Clamp(targetX, screen.X, Math.Max(screen.X, screen.X + screen.Width - w));
+                        oy = Math.Clamp(targetY, screen.Y, Math.Max(screen.Y, screen.Y + screen.Height - h));
+                    }
+                    else if (initialOpen)
+                    {
+                        ox = screen.X + screen.Width - w;
+                        oy = screen.Y + screen.Height - h;
+                    }
+                    else
+                    {
+                        ox = Math.Clamp(prevRight - w, screen.X, Math.Max(screen.X, screen.X + screen.Width - w));
+                        oy = Math.Clamp(prevBottom - h, screen.Y, Math.Max(screen.Y, screen.Y + screen.Height - h));
+                    }
                 }
 
+                ComputeClampedPosition(outerW, outerH, out var x, out var y);
                 appWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(x, y, outerW, outerH));
 
                 var actualClient = appWindow.ClientSize;
@@ -517,17 +750,7 @@ namespace WatchTorrent.Services
                 {
                     outerW = Math.Max(1, appWindow.Size.Width + (clientW - actualClient.Width));
                     outerH = Math.Max(1, appWindow.Size.Height + (clientH - actualClient.Height));
-                    if (repositionToCorner)
-                    {
-                        x = area.WorkArea.X + area.WorkArea.Width - outerW - margin;
-                        y = area.WorkArea.Y + area.WorkArea.Height - outerH - margin;
-                    }
-                    else
-                    {
-                        x = Math.Clamp(prevRight - outerW, area.WorkArea.X, Math.Max(area.WorkArea.X, area.WorkArea.X + area.WorkArea.Width - outerW));
-                        y = Math.Clamp(prevBottom - outerH, area.WorkArea.Y, Math.Max(area.WorkArea.Y, area.WorkArea.Y + area.WorkArea.Height - outerH));
-                    }
-
+                    ComputeClampedPosition(outerW, outerH, out x, out y);
                     appWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(x, y, outerW, outerH));
                 }
             }
@@ -537,6 +760,7 @@ namespace WatchTorrent.Services
             }
 
             _appliedAspect = aspectRatio;
+            if (scale > 0) _customClientWidthDip = appWindow.ClientSize.Width / scale;
         }
 
         private static void UpdateNonClientResizeRegions(Microsoft.UI.Windowing.AppWindow appWindow)
@@ -545,23 +769,25 @@ namespace WatchTorrent.Services
             {
                 var source = Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(appWindow.Id);
                 var scale = GetWindowScale();
-                var edge = Math.Max(6, (int)Math.Round(8 * scale));
-                var exitReserve = Math.Max(44, (int)Math.Round(48 * scale));
+                var edge = Math.Max(6, (int)Math.Round(10 * scale));
+                var cornerBtn = Math.Max(42, (int)Math.Round(46 * scale));
                 var w = appWindow.ClientSize.Width;
                 var h = appWindow.ClientSize.Height;
                 if (w <= 0 || h <= 0) return;
 
                 source.SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.LeftBorder,
-                    [new global::Windows.Graphics.RectInt32(0, 0, Math.Min(edge, w), h)]);
+                    h > cornerBtn
+                        ? [new global::Windows.Graphics.RectInt32(0, cornerBtn, Math.Min(edge, w), h - cornerBtn)]
+                        : Array.Empty<global::Windows.Graphics.RectInt32>());
                 source.SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.BottomBorder,
                     [new global::Windows.Graphics.RectInt32(0, Math.Max(0, h - edge), w, Math.Min(edge, h))]);
                 source.SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.TopBorder,
-                    w > exitReserve
-                        ? [new global::Windows.Graphics.RectInt32(0, 0, w - exitReserve, Math.Min(edge, h))]
+                    w > cornerBtn * 2
+                        ? [new global::Windows.Graphics.RectInt32(cornerBtn, 0, w - cornerBtn * 2, Math.Min(edge, h))]
                         : Array.Empty<global::Windows.Graphics.RectInt32>());
                 source.SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.RightBorder,
-                    h > exitReserve
-                        ? [new global::Windows.Graphics.RectInt32(Math.Max(0, w - edge), exitReserve, Math.Min(edge, w), h - exitReserve)]
+                    h > cornerBtn
+                        ? [new global::Windows.Graphics.RectInt32(Math.Max(0, w - edge), cornerBtn, Math.Min(edge, w), h - cornerBtn)]
                         : Array.Empty<global::Windows.Graphics.RectInt32>());
             }
             catch
@@ -605,20 +831,35 @@ namespace WatchTorrent.Services
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
         private static IntPtr SubclassProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, nuint uIdSubclass, nuint dwRefData)
         {
-            if (IsActive && _appWindow is { } appWindow)
+            if (IsActive && !_isPipFullScreen && _appWindow is { } appWindow)
             {
-                if (msg == WmGetMinMaxInfo && lParam != IntPtr.Zero)
+                if (msg == WmEnterSizeMove)
+                {
+                    _inSizeMove = true;
+                    CacheDragSizingMetrics(appWindow);
+                }
+                else if (msg == WmExitSizeMove)
+                {
+                    _inSizeMove = false;
+                    var scale = _dragScale > 0 ? _dragScale : GetWindowScale();
+                    if (appWindow.ClientSize.Width > 0 && scale > 0)
+                    {
+                        _customClientWidthDip = appWindow.ClientSize.Width / scale;
+                    }
+                    UpdateNonClientResizeRegions(appWindow);
+                    SavePipPosition(appWindow);
+                }
+                else if (msg == WmGetMinMaxInfo && lParam != IntPtr.Zero)
                 {
                     var result = DefSubclassProc(hWnd, msg, wParam, lParam);
-                    var scale = GetWindowScale();
-                    var frameW = Math.Max(0, appWindow.Size.Width - appWindow.ClientSize.Width);
-                    var frameH = Math.Max(0, appWindow.Size.Height - appWindow.ClientSize.Height);
+                    var scale = _inSizeMove ? _dragScale : GetWindowScale();
+                    var frameW = _inSizeMove ? _dragFrameW : Math.Max(0, appWindow.Size.Width - appWindow.ClientSize.Width);
+                    var frameH = _inSizeMove ? _dragFrameH : Math.Max(0, appWindow.Size.Height - appWindow.ClientSize.Height);
                     Marshal.WriteInt32(lParam, 24, (int)Math.Round(MinClientDipWidth * scale) + frameW);
                     Marshal.WriteInt32(lParam, 28, (int)Math.Round(MinClientDipHeight * scale) + frameH);
                     return result;
                 }
-
-                if (msg == WmSizing && lParam != IntPtr.Zero)
+                else if (msg == WmSizing && lParam != IntPtr.Zero)
                 {
                     ApplyAspectRatioToSizingRect(appWindow, wParam.ToInt32(), lParam);
                     return new IntPtr(1);
@@ -628,24 +869,37 @@ namespace WatchTorrent.Services
             return DefSubclassProc(hWnd, msg, wParam, lParam);
         }
 
+        private static void CacheDragSizingMetrics(Microsoft.UI.Windowing.AppWindow appWindow)
+        {
+            _dragScale = GetWindowScale();
+            _dragFrameW = Math.Max(0, appWindow.Size.Width - appWindow.ClientSize.Width);
+            _dragFrameH = Math.Max(0, appWindow.Size.Height - appWindow.ClientSize.Height);
+            _dragAspect = ClampAspect(_aspectRatio);
+            var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+            _dragMinW = Math.Max(MinClientDipWidth * _dragScale, (MinClientDipHeight * _dragScale) * _dragAspect);
+            _dragMaxW = Math.Max(_dragMinW, Math.Min(area.WorkArea.Width * 0.85, (area.WorkArea.Height * 0.85) * _dragAspect));
+        }
+
         private static void ApplyAspectRatioToSizingRect(Microsoft.UI.Windowing.AppWindow appWindow, int edge, IntPtr rectPtr)
         {
+            if (!_inSizeMove)
+            {
+                CacheDragSizingMetrics(appWindow);
+            }
+
             var left = Marshal.ReadInt32(rectPtr, 0);
             var top = Marshal.ReadInt32(rectPtr, 4);
             var right = Marshal.ReadInt32(rectPtr, 8);
             var bottom = Marshal.ReadInt32(rectPtr, 12);
 
-            var frameW = Math.Max(0, appWindow.Size.Width - appWindow.ClientSize.Width);
-            var frameH = Math.Max(0, appWindow.Size.Height - appWindow.ClientSize.Height);
+            var frameW = _dragFrameW;
+            var frameH = _dragFrameH;
             var clientW = Math.Max(1.0, (right - left) - frameW);
             var clientH = Math.Max(1.0, (bottom - top) - frameH);
 
-            var aspect = ClampAspect(_aspectRatio);
-            var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
-            var scale = GetWindowScale();
-            var minW = Math.Max(MinClientDipWidth * scale, (MinClientDipHeight * scale) * aspect);
-            var maxW = Math.Min(area.WorkArea.Width * 0.85, (area.WorkArea.Height * 0.85) * aspect);
-            maxW = Math.Max(minW, maxW);
+            var aspect = _dragAspect;
+            var minW = _dragMinW;
+            var maxW = _dragMaxW;
 
             if (edge is HitTop or HitBottom)
             {
@@ -685,6 +939,16 @@ namespace WatchTorrent.Services
             Marshal.WriteInt32(rectPtr, 12, bottom);
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Win32Point
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         [DllImport("comctl32.dll", SetLastError = true)]
         private static extern unsafe bool SetWindowSubclass(
             IntPtr hWnd,
@@ -707,26 +971,50 @@ namespace WatchTorrent.Services
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out Win32Point lpPoint);
+
         private static void ExitWindows(bool restoreFullScreen)
         {
             var appWindow = _appWindow ?? GetAppWindow();
+            if (appWindow != null && IsActive && !_isPipFullScreen)
+            {
+                SavePipPosition(appWindow);
+            }
+
             var saved = _savedBounds;
             var wasFull = _wasFullScreen;
+            var savedBackdrop = _savedBackdrop;
             var savedMinWidth = _savedMinWidth;
             var savedMinHeight = _savedMinHeight;
             _savedBounds = null;
+            _deferredPipBounds = null;
+            _savedBackdrop = null;
             _savedMinWidth = null;
             _savedMinHeight = null;
             _wasFullScreen = false;
+            _isPipFullScreen = false;
+            _inSizeMove = false;
+            _dragPending = false;
 
+            var hwnd = _subclassedHwnd != IntPtr.Zero ? _subclassedHwnd : (GetPlatformWindow() is { } pw ? WinRT.Interop.WindowNative.GetWindowHandle(pw) : IntPtr.Zero);
             DetachSubclass();
 
             if (appWindow != null)
             {
                 ClearNonClientResizeRegions(appWindow);
                 _updatingPresenter = true;
+                SetWindowTransitionsDisabled(hwnd, true);
                 try
                 {
+                    if (GetPlatformWindow() is { } window && savedBackdrop != null)
+                    {
+                        window.SystemBackdrop = savedBackdrop;
+                    }
+
                     if (appWindow.Presenter.Kind != Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped)
                     {
                         appWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped);
@@ -748,13 +1036,20 @@ namespace WatchTorrent.Services
                         appWindow.MoveAndResize(rect);
                     }
 
+                    RestoreWindowChrome(appWindow);
+
                     if (restoreFullScreen && wasFull)
                     {
+                        if (Application.Current?.Windows.FirstOrDefault()?.TitleBar is TitleBar fsTitleBar)
+                        {
+                            fsTitleBar.IsVisible = false;
+                        }
                         appWindow.SetPresenter(Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen);
                     }
                 }
                 finally
                 {
+                    SetWindowTransitionsDisabled(hwnd, false);
                     _updatingPresenter = false;
                 }
             }
@@ -773,35 +1068,29 @@ namespace WatchTorrent.Services
                 return;
             }
 
-            if (args.DidPresenterChange && sender.Presenter.Kind != Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped)
+            if (args.DidPresenterChange && !_isPipFullScreen && sender.Presenter.Kind != Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped)
             {
                 DetachSubclass();
                 ClearNonClientResizeRegions(sender);
-                var saved = _savedBounds;
+                if (GetPlatformWindow() is { } window && _savedBackdrop != null)
+                {
+                    window.SystemBackdrop = _savedBackdrop;
+                }
                 _savedBounds = null;
+                _deferredPipBounds = null;
+                _savedBackdrop = null;
                 _savedMinWidth = null;
                 _savedMinHeight = null;
                 _wasFullScreen = false;
-                if (sender.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped
-                    && saved is { Width: > 0, Height: > 0 } rect)
-                {
-                    _updatingPresenter = true;
-                    try
-                    {
-                        sender.MoveAndResize(rect);
-                    }
-                    finally
-                    {
-                        _updatingPresenter = false;
-                    }
-                }
-
+                _isPipFullScreen = false;
+                _inSizeMove = false;
+                _dragPending = false;
                 IsActive = false;
                 Changed?.Invoke(null, EventArgs.Empty);
                 return;
             }
 
-            if (args.DidSizeChange)
+            if (args.DidSizeChange && !_isPipFullScreen && !_inSizeMove)
             {
                 var scale = GetWindowScale();
                 if (sender.ClientSize.Width > 0 && scale > 0)
@@ -810,6 +1099,142 @@ namespace WatchTorrent.Services
                 }
 
                 UpdateNonClientResizeRegions(sender);
+            }
+        }
+
+        private static void HideWindowChrome(Microsoft.UI.Xaml.Window window, Microsoft.UI.Windowing.AppWindow appWindow)
+        {
+            _hiddenChrome.Clear();
+            if (Application.Current?.Windows.FirstOrDefault()?.TitleBar is TitleBar titleBar)
+            {
+                titleBar.IsVisible = false;
+                titleBar.HeightRequest = 0;
+            }
+
+            try
+            {
+                window.ExtendsContentIntoTitleBar = true;
+                appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
+                appWindow.TitleBar.PreferredHeightOption = Microsoft.UI.Windowing.TitleBarHeightOption.Collapsed;
+            }
+            catch
+            {
+            }
+
+            if (window.Content is not Microsoft.UI.Xaml.DependencyObject root) return;
+            FindAndCollapseTitleBar(root, depth: 0);
+        }
+
+        private static void FindAndCollapseTitleBar(Microsoft.UI.Xaml.DependencyObject parent, int depth)
+        {
+            if (depth > 16) return;
+            var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is Microsoft.UI.Xaml.FrameworkElement fe)
+                {
+                    if (fe.GetType().Name.Contains("TitleBar", StringComparison.OrdinalIgnoreCase)
+                        || fe.Name.Contains("TitleBar", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(fe), "AppTitleBar", StringComparison.Ordinal))
+                    {
+                        Microsoft.UI.Xaml.Controls.RowDefinition? row = null;
+                        if (parent is Microsoft.UI.Xaml.Controls.Grid grid)
+                        {
+                            var rIdx = Microsoft.UI.Xaml.Controls.Grid.GetRow(fe);
+                            if (rIdx >= 0 && rIdx < grid.RowDefinitions.Count)
+                            {
+                                row = grid.RowDefinitions[rIdx];
+                                row.Height = new Microsoft.UI.Xaml.GridLength(0);
+                            }
+                        }
+                        fe.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+                        _hiddenChrome.Add((fe, row));
+                        continue;
+                    }
+
+                    if (fe.Name == "ContentGrid")
+                    {
+                        var savedMargin = fe.Margin;
+                        if (savedMargin.Top != 0)
+                        {
+                            _suppressMarginGuard = true;
+                            try { fe.Margin = new Microsoft.UI.Xaml.Thickness(savedMargin.Left, 0, savedMargin.Right, savedMargin.Bottom); }
+                            finally { _suppressMarginGuard = false; }
+                        }
+                        var token = fe.RegisterPropertyChangedCallback(
+                            Microsoft.UI.Xaml.FrameworkElement.MarginProperty,
+                            OnShellContentMarginChanged);
+                        _guardedContentGrids.Add((fe, savedMargin, token));
+                    }
+                }
+
+                FindAndCollapseTitleBar(child, depth + 1);
+            }
+        }
+
+        private static void OnShellContentMarginChanged(Microsoft.UI.Xaml.DependencyObject sender, Microsoft.UI.Xaml.DependencyProperty dp)
+        {
+            if (_suppressMarginGuard || !IsActive || sender is not Microsoft.UI.Xaml.FrameworkElement fe || fe.Margin.Top == 0)
+                return;
+
+            for (int i = 0; i < _guardedContentGrids.Count; i++)
+            {
+                if (ReferenceEquals(_guardedContentGrids[i].Element, fe))
+                {
+                    _guardedContentGrids[i] = (fe, fe.Margin, _guardedContentGrids[i].Token);
+                    break;
+                }
+            }
+
+            _suppressMarginGuard = true;
+            try { fe.Margin = new Microsoft.UI.Xaml.Thickness(fe.Margin.Left, 0, fe.Margin.Right, fe.Margin.Bottom); }
+            finally { _suppressMarginGuard = false; }
+        }
+
+        private static void RestoreWindowChrome(Microsoft.UI.Windowing.AppWindow appWindow)
+        {
+            _suppressMarginGuard = true;
+            try
+            {
+                foreach (var (element, savedMargin, token) in _guardedContentGrids)
+                {
+                    if (token != 0)
+                    {
+                        element.UnregisterPropertyChangedCallback(
+                            Microsoft.UI.Xaml.FrameworkElement.MarginProperty, token);
+                    }
+                    element.Margin = savedMargin;
+                }
+            }
+            finally
+            {
+                _suppressMarginGuard = false;
+            }
+            _guardedContentGrids.Clear();
+
+            foreach (var (element, row) in _hiddenChrome)
+            {
+                element.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+                if (row != null)
+                {
+                    row.Height = Microsoft.UI.Xaml.GridLength.Auto;
+                }
+            }
+            _hiddenChrome.Clear();
+
+            try
+            {
+                appWindow.TitleBar.PreferredHeightOption = Microsoft.UI.Windowing.TitleBarHeightOption.Standard;
+            }
+            catch
+            {
+            }
+
+            if (Application.Current?.Windows.FirstOrDefault()?.TitleBar is TitleBar titleBar)
+            {
+                titleBar.HeightRequest = 32;
+                titleBar.IsVisible = true;
             }
         }
 #endif

@@ -965,4 +965,6 @@ Yuklanish foizini Yuklamalar bo‘limida ko‘rishingiz mumkin.</value>
   <data name="SubtitleLoadFailed" xml:space="preserve"><value>Subtitr faylini yuklab bo‘lmadi.</value></data>
   <data name="ChooseSubtitleFile" xml:space="preserve"><value>Fayldan tanlash…</value></data>
   <data name="ExitPip" xml:space="preserve"><value>Kichik oynadan chiqish</value></data>
+  <data name="NvidiaSuperResolution" xml:space="preserve"><value>NVIDIA Super Resolution</value></data>
+  <data name="SettingsNvidiaSuperResolutionHelp" xml:space="preserve"><value>Qo‘llab-quvvatlaydigan NVIDIA RTX videokartada videoni tiniqlashtiradi. Keyingi ochilgan videodan qo‘llanadi.</value></data>
 </root>

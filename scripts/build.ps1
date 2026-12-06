@@ -117,9 +117,11 @@ try {
                 Copy-VisualCppRuntime -OutputDirectory $output
                 $installerOutput = Split-Path -Parent $output
                 $appProject = [xml](Get-Content -LiteralPath 'WatchTorrent/WatchTorrent.csproj' -Raw)
-                $version = $appProject.SelectSingleNode('/Project/PropertyGroup/ApplicationDisplayVersion').InnerText
+                $versionNode = $appProject.SelectSingleNode('/Project/PropertyGroup/Version')
+                if (!$versionNode) { $versionNode = $appProject.SelectSingleNode('/Project/PropertyGroup/ApplicationDisplayVersion') }
+                $version = $versionNode.InnerText
                 Invoke-DotNet -Arguments @('build', 'WatchTorrent.Installer/Bundle/WatchTorrentSetup.wixproj',
-                    '-c', $Configuration, '--nologo', '-o', $installerOutput, "-p:WatchTorrentVersion=$version",
+                    '-c', $Configuration, '--nologo', '--no-incremental', '-o', $installerOutput, "-p:WatchTorrentVersion=$version",
                     "-p:WatchTorrentPublishDir=$output")
                 if (!(Test-Path -LiteralPath (Join-Path $installerOutput "WatchTorrent-$version-windows-x64-setup.exe"))) {
                     throw 'WiX setup executable was not produced.'

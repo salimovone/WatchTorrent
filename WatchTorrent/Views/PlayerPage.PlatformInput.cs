@@ -152,17 +152,32 @@ public partial class PlayerPage
         EnsureKeyboardFocus(force: true);
         var point = e.GetCurrentPoint(_touchView);
         if (!point.Properties.IsLeftButtonPressed) return;
+        if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
         if (Services.PictureInPicture.IsActive && e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
         {
             var hit = GetPipResizeHitTest(point.Position.X, point.Position.Y, TouchLayer.Width, TouchLayer.Height);
             if (hit != 0)
             {
+                if (_surfacePointer != null)
+                {
+                    _touchView?.ReleasePointerCapture(_surfacePointer);
+                    _surfacePointer = null;
+                    _pointerIsMouse = false;
+                }
+                CancelSurfaceInput();
                 e.Handled = true;
                 Services.PictureInPicture.BeginDragResize(hit);
                 return;
             }
         }
-        if (_surfacePointer != null) { EndTouch(null); return; }
+        if (_surfacePointer != null)
+        {
+            _touchView?.ReleasePointerCapture(_surfacePointer);
+            _surfacePointer = null;
+            _pointerIsMouse = false;
+            EndTouch(null);
+            return;
+        }
         _surfacePointer = e.Pointer;
         _pointerIsMouse = e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse;
         _pressStartX = point.Position.X;
@@ -174,7 +189,8 @@ public partial class PlayerPage
 
     private void OnSurfacePointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
     {
-        var point = e.GetCurrentPoint(_touchView).Position;
+        var currentPoint = e.GetCurrentPoint(_touchView);
+        var point = currentPoint.Position;
         if (_surfacePointer == null)
         {
             if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse
@@ -193,6 +209,15 @@ public partial class PlayerPage
         if (_surfacePointer.PointerId != e.Pointer.PointerId) return;
         if (_pointerIsMouse)
         {
+            if (!currentPoint.Properties.IsLeftButtonPressed || (GetAsyncKeyState(0x01) & 0x8000) == 0)
+            {
+                EndTouch(null);
+                _surfacePointer = null;
+                _pointerIsMouse = false;
+                _touchView?.ReleasePointerCapture(e.Pointer);
+                return;
+            }
+
             if (Services.PictureInPicture.IsActive
                 && (Math.Abs(point.X - _pressStartX) > 5 || Math.Abs(point.Y - _pressStartY) > 5))
             {
@@ -214,7 +239,7 @@ public partial class PlayerPage
 
     private static int GetPipResizeHitTest(double x, double y, double width, double height)
     {
-        if (width <= 0 || height <= 0) return 0;
+        if (width <= 0 || height <= 0 || Services.PictureInPicture.IsPipFullScreen) return 0;
         const double edge = 10;
         var left = x <= edge;
         var right = x >= width - edge;
@@ -280,7 +305,7 @@ public partial class PlayerPage
             _lastMouseClickAt = 0;
             if (Services.PictureInPicture.IsActive)
             {
-                Services.PictureInPicture.Exit();
+                Services.PictureInPicture.TogglePipFullScreen();
             }
             else
             {
@@ -290,6 +315,12 @@ public partial class PlayerPage
         }
 
         _lastMouseClickAt = now;
+        if (Services.PictureInPicture.IsActive && _pipPanelOpen)
+        {
+            PipSpeedPanel.IsVisible = false;
+            _pipPanelOpen = false;
+            return;
+        }
         _mouseSingleClick?.Cancel();
         var click = _mouseSingleClick = new CancellationTokenSource();
         try

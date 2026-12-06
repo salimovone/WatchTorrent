@@ -406,6 +406,11 @@ namespace WatchTorrent.Services
 
         private static void SetFullScreen(bool fullScreen)
         {
+            if (Application.Current?.Windows.FirstOrDefault()?.TitleBar is TitleBar titleBar)
+            {
+                titleBar.IsVisible = !fullScreen && !PictureInPicture.IsActive;
+            }
+
             AppWindow?.SetPresenter(fullScreen ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
         }
 #endif

@@ -50,6 +50,18 @@ namespace WatchTorrent.ViewModels
 
         public bool CanSwitchHdr => HdrDisplay.CanSwitch;
 
+        public bool CanUseNvidiaSuperResolution => NvidiaSuperResolution.IsSupported;
+
+        public bool NvidiaSuperResolutionOutput
+        {
+            get => AppSettings.NvidiaSuperResolution;
+            set
+            {
+                AppSettings.NvidiaSuperResolution = value;
+                OnPropertyChanged();
+            }
+        }
+
         public bool KeepScreenOnInDownloads
         {
             get => AppSettings.KeepScreenOnInDownloads;
@@ -112,7 +124,23 @@ namespace WatchTorrent.ViewModels
             OnPropertyChanged(nameof(UsesCustomDirectory));
         }
 
-        public string AppVersion => $"WatchTorrent {AppInfo.Current.VersionString}";
+        public string AppVersion => $"WatchTorrent {GetAppVersionText()}";
+
+        private static string GetAppVersionText()
+        {
+#if WINDOWS
+            var info = typeof(SettingsViewModel).Assembly
+                .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+                .FirstOrDefault()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(info))
+            {
+                var plus = info.IndexOf('+');
+                return plus > 0 ? info[..plus] : info;
+            }
+#endif
+            return AppInfo.Current.VersionString;
+        }
 
         /// <summary>Sahifa ochilganda: foydalanuvchi tizim sozlamalarida o'zgartirgan bo'lishi mumkin.</summary>
         public void Refresh()

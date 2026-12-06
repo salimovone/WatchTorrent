@@ -104,6 +104,24 @@
                         <Label Text="{Binding HdrDescription}" Style="{StaticResource SettingDescription}" />
                     </VerticalStackLayout>
             </VerticalStackLayout>
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding CanUseNvidiaSuperResolution}">
+                <Label Text="{loc:Translate S195}" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout Spacing="8">
+                        <Border Style="{StaticResource SettingCard}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                            <Label Text="{loc:Translate NvidiaSuperResolution}" Style="{StaticResource SettingName}" />
+                            <Switch
+                                Style="{StaticResource SettingSwitch}"
+                                Grid.Column="1"
+                                AutomationId="NvidiaSuperResolutionSwitch"
+                                IsToggled="{Binding NvidiaSuperResolutionOutput}"
+                                OnColor="{StaticResource Accent}"
+                                SemanticProperties.Description="{loc:Translate SettingsNvidiaSuperResolutionHelp}" />
+                        </Grid>
+                        </Border>
+                        <Label Text="{loc:Translate SettingsNvidiaSuperResolutionHelp}" Style="{StaticResource SettingDescription}" />
+                    </VerticalStackLayout>
+            </VerticalStackLayout>
             <VerticalStackLayout Spacing="12">
                 <Label Text="{loc:Translate S254}" Style="{StaticResource SectionTitle}" />
                     <VerticalStackLayout Spacing="16">

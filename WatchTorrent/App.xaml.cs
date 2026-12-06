@@ -19,6 +19,16 @@ namespace WatchTorrent
         {
             var shell = new AppShell(_downloads);
             var window = new Window(shell) { Title = "WatchTorrent" };
+#if WINDOWS
+            window.TitleBar = new TitleBar
+            {
+                Title = "WatchTorrent",
+                Icon = "appicon.png",
+                BackgroundColor = Color.FromRgb(18, 20, 23),
+                ForegroundColor = Color.FromRgb(245, 247, 242),
+                HeightRequest = 32
+            };
+#endif
             window.Destroying += (_, _) => { shell.Call.End(); _downloads.Dispose(); };
 
             // Oldingi sessiyadagi yuklamalar ilova ochilishi bilan davom etadi.

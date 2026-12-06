@@ -4,6 +4,7 @@ namespace WatchTorrent.Services
     public static class AppSettings
     {
         private const string HdrOutputKey = "settings.hdr_output";
+        private const string NvidiaSuperResolutionKey = "settings.nvidia_super_resolution";
         private const string KeepScreenOnInDownloadsKey = "settings.downloads_keep_screen_on";
         private const string BackgroundDownloadsKey = "settings.background_downloads";
 
@@ -12,6 +13,13 @@ namespace WatchTorrent.Services
         {
             get => Preferences.Default.Get(HdrOutputKey, true);
             set => Set(HdrOutputKey, value);
+        }
+
+        /// <summary>Qo'llab-quvvatlaydigan NVIDIA RTX GPU'larda D3D11 Super Resolution yoqiladi.</summary>
+        public static bool NvidiaSuperResolution
+        {
+            get => Preferences.Default.Get(NvidiaSuperResolutionKey, true);
+            set => Set(NvidiaSuperResolutionKey, value);
         }
 
         /// <summary>Yuklamalar sahifasi ochiq va yuklash ketayotganda ekran o'chmaydi.</summary>

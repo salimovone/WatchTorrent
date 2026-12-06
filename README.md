@@ -1,8 +1,8 @@
 # WatchTorrent
 
-WatchTorrent is a BitTorrent video player built with **Android** in mind. It uses libtorrent for downloads and VLC for playback.
+WatchTorrent is a BitTorrent video player for **Windows** and **Android**. It uses libtorrent for downloads and VLC for playback. Each platform has its own interface: the desktop app is built for a large window, keyboard, and mouse, and the Android app is built for touch.
 
-The **Windows x64** installer will be published on [GitHub Releases](https://github.com/salimovone/WatchTorrent/releases).
+Download the **Windows x64** installer or the **Android** APK from [GitHub Releases](https://github.com/salimovone/WatchTorrent/releases).
 
 ## Features
 
@@ -10,13 +10,57 @@ The **Windows x64** installer will be published on [GitHub Releases](https://git
 - **Watch together in sync.** Invite a friend and keep playback in sync when either of you plays, pauses, or seeks.
 - **Talk while watching.** Use in-app voice calls with a peer-to-peer connection when the network allows it.
 
-## Android screenshots
+### On Windows
+
+- **Desktop layout.** Sidebar navigation and multi-column torrent grids that use the full width of the window.
+- **Keyboard and mouse control.** Click to play or pause, double-click for full screen, and scroll to change the volume. Shortcuts are listed below.
+- **Picture-in-picture.** Keep the video in a small, resizable window that stays on top of other apps.
+- **NVIDIA RTX Video Super Resolution.** Upscale video on supported NVIDIA RTX graphics cards.
+- **Uninterrupted downloads.** The computer doesn't go to sleep while downloads are active.
+
+### On Android
+
+- **Touch gestures.** Swipe the left side of the video to change brightness and the right side to change volume. Double-tap the left or right side to skip 10 seconds, and hold to play at 2x speed.
+- **Full-screen landscape player.** System bars are hidden while you watch.
+- **Picture-in-picture.** Keep watching in a floating window with rewind, play/pause, and forward buttons.
+- **HDR output.** Colors and brightness adapt to HDR displays, including Samsung devices.
+- **Background downloads.** Downloads can continue with the screen off.
+- **Invitation links.** Tap an HTTPS invitation link to open it directly in WatchTorrent.
+
+## Screenshots
+
+### Windows
+
+<p align="center">
+  <img src="docs/screenshots/desktop-search.png" width="860" alt="WatchTorrent for Windows showing search results for Big Buck Bunny" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/desktop-details.png" width="425" alt="WatchTorrent for Windows showing torrent details with Watch and Download buttons" />
+  <img src="docs/screenshots/desktop-settings.png" width="425" alt="WatchTorrent for Windows Settings page with NVIDIA Super Resolution" />
+</p>
+
+### Android
 
 <p align="center">
   <img src="docs/screenshots/android-discover.png" width="230" alt="WatchTorrent Discover screen with trending torrents" />
   <img src="docs/screenshots/android-search.png" width="230" alt="WatchTorrent search results for Big Buck Bunny" />
   <img src="docs/screenshots/android-connection.png" width="230" alt="WatchTorrent Connection screen with invitation options" />
 </p>
+
+## Keyboard shortcuts (Windows)
+
+| Key | Action |
+| --- | --- |
+| `Space` or `K` | Play or pause |
+| `←` / `→` or `J` / `L` | Back or forward 10 seconds |
+| `↑` / `↓` | Volume up or down |
+| `M` | Mute |
+| `F` or `F11` | Full screen |
+| `P` | Picture-in-picture |
+| `N` | Next file |
+| `Esc` | Leave full screen or picture-in-picture |
+
+In picture-in-picture, `←` / `→` skip 5 seconds (`Ctrl` skips 10% of the video), `Home` / `End` jump to the start or end, `Shift` + `<` / `>` change the speed, and `Ctrl` + `W` closes the window.
 
 ## Getting started
 

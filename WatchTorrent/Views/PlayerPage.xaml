@@ -293,79 +293,405 @@
                 x:Name="PipOverlay"
                 IsVisible="False"
                 InputTransparent="true"
-                CascadeInputTransparent="false">
+                CascadeInputTransparent="false"
+                SizeChanged="OnPipOverlaySizeChanged">
                 <Grid
                     x:Name="PipControls"
                     Opacity="0"
                     InputTransparent="true"
-                    CascadeInputTransparent="true"
-                    RowDefinitions="Auto,*,Auto"
-                    Padding="8">
-                    <ImageButton
+                    CascadeInputTransparent="true">
+                    <!-- Bottom gradient (Firefox #controls-bottom-gradient) -->
+                    <BoxView
+                        HeightRequest="96"
+                        VerticalOptions="End"
+                        InputTransparent="true">
+                        <BoxView.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#00000000" Offset="0" />
+                                <GradientStop Color="#CC000000" Offset="1" />
+                            </LinearGradientBrush>
+                        </BoxView.Background>
+                    </BoxView>
+
+                    <!-- Top-left Back to Player (#unpip) -->
+                    <Grid
+                        x:Name="PipUnpipBox"
+                        WidthRequest="32"
+                        HeightRequest="32"
+                        HorizontalOptions="Start"
+                        VerticalOptions="Start"
+                        Margin="15,15,0,0">
+                        <Border StrokeThickness="1" Stroke="#38FFFFFF" StrokeShape="RoundRectangle 6" BackgroundColor="#CC16191D">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor" Value="#E6242729" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid Padding="7" InputTransparent="true">
+                                <Image
+                                    Source="ic_pip.png"
+                                    Aspect="AspectFit" />
+                            </Grid>
+                        </Border>
+                        <Button
+                            BackgroundColor="Transparent"
+                            BorderWidth="0"
+                            CornerRadius="6"
+                            Padding="0"
+                            MinimumHeightRequest="16"
+                            MinimumWidthRequest="16"
+                            SemanticProperties.Description="{loc:Translate ExitPip}"
+                            ToolTipProperties.Text="{loc:Translate ExitPip}"
+                            Clicked="OnExitPipClicked" />
+                    </Grid>
+
+                    <!-- Top-right Close (#close) -->
+                    <Grid
+                        x:Name="PipCloseBox"
+                        WidthRequest="32"
+                        HeightRequest="32"
                         HorizontalOptions="End"
                         VerticalOptions="Start"
-                        Source="ic_fullscreen.png"
-                        Style="{StaticResource PlayerIconButton}"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        Padding="8"
-                        SemanticProperties.Description="{loc:Translate ExitPip}"
-                        ToolTipProperties.Text="{loc:Translate ExitPip}"
-                        Clicked="OnExitPipClicked" />
-                    <HorizontalStackLayout
-                        Grid.Row="1"
-                        Spacing="16"
-                        HorizontalOptions="Center"
-                        VerticalOptions="Center">
-                        <ImageButton
-                            Source="ic_rewind.png"
-                            Style="{StaticResource PlayerTransportButton}"
-                            WidthRequest="40"
-                            HeightRequest="40"
-                            CornerRadius="20"
-                            Padding="9"
-                            SemanticProperties.Description="{loc:Translate S004}"
-                            ToolTipProperties.Text="{loc:Translate S004}"
-                            Clicked="OnRewindClicked" />
-                        <ImageButton
-                            Source="{Binding PlayPauseIcon}"
-                            Style="{StaticResource PlayerTransportButton}"
-                            WidthRequest="50"
-                            HeightRequest="50"
-                            CornerRadius="25"
-                            Padding="12"
-                            SemanticProperties.Description="{loc:Translate S069}"
-                            ToolTipProperties.Text="{loc:Translate S069}"
-                            Clicked="OnPlayPauseClicked" />
-                        <ImageButton
-                            Source="ic_forward.png"
-                            Style="{StaticResource PlayerTransportButton}"
-                            WidthRequest="40"
-                            HeightRequest="40"
-                            CornerRadius="20"
-                            Padding="9"
-                            SemanticProperties.Description="{loc:Translate S003}"
-                            ToolTipProperties.Text="{loc:Translate S003}"
-                            Clicked="OnForwardClicked" />
-                    </HorizontalStackLayout>
-                    <ProgressBar
-                        Grid.Row="2"
-                        Progress="{Binding PlaybackFraction}"
-                        ProgressColor="{StaticResource Accent}"
-                        BackgroundColor="#4DFFFFFF"
-                        InputTransparent="true" />
-                    <Path
-                        Grid.Row="2"
-                        Data="M 11,3 L 3,11 M 11,7 L 7,11"
-                        Stroke="#CCFFFFFF"
-                        StrokeThickness="1.5"
-                        StrokeLineCap="Round"
-                        WidthRequest="12"
-                        HeightRequest="12"
+                        Margin="0,15,15,0">
+                        <Border StrokeThickness="1" Stroke="#38FFFFFF" StrokeShape="RoundRectangle 6" BackgroundColor="#CC16191D">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor" Value="#E6242729" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid Padding="8" InputTransparent="true">
+                                <Image
+                                    Source="ic_close.png"
+                                    Aspect="AspectFit" />
+                            </Grid>
+                        </Border>
+                        <Button
+                            BackgroundColor="Transparent"
+                            BorderWidth="0"
+                            CornerRadius="6"
+                            Padding="0"
+                            MinimumHeightRequest="16"
+                            MinimumWidthRequest="16"
+                            SemanticProperties.Description="{loc:Translate S149}"
+                            ToolTipProperties.Text="{loc:Translate S149}"
+                            Clicked="OnPipCloseClicked" />
+                    </Grid>
+
+                    <!-- Firefox Bottom Controls (#controls-bottom) -->
+                    <VerticalStackLayout
+                        x:Name="PipBottomControls"
+                        VerticalOptions="End"
+                        Spacing="2"
+                        Margin="0,0,0,14">
+                        <!-- Upper scrubber row (.controls-bottom-upper) -->
+                        <Grid x:Name="PipScrubberRow" Margin="19,0" HeightRequest="28">
+                            <Slider
+                                x:Name="PipSeekBar"
+                                Minimum="0"
+                                Maximum="1"
+                                MinimumTrackColor="White"
+                                MaximumTrackColor="#969696"
+                                ThumbColor="White"
+                                VerticalOptions="Center"
+                                SemanticProperties.Description="{loc:Translate S219}"
+                                DragStarted="OnPipSeekDragStarted"
+                                DragCompleted="OnPipSeekDragCompleted"
+                                ValueChanged="OnPipSeekValueChanged" />
+                        </Grid>
+
+                        <!-- Lower 3-column bar (.controls-bottom-lower) -->
+                        <Grid
+                            x:Name="PipLowerBar"
+                            ColumnDefinitions="*,Auto,*"
+                            ColumnSpacing="8"
+                            Margin="24,0">
+                            <!-- Start: timestamp -->
+                            <Label
+                                x:Name="PipTimestampLabel"
+                                Grid.Column="0"
+                                Text="{Binding PipTimestamp}"
+                                TextColor="White"
+                                FontSize="12"
+                                VerticalOptions="Center"
+                                HorizontalOptions="Start"
+                                LineBreakMode="NoWrap" />
+
+                            <!-- Center: seekBackward / playpause / seekForward -->
+                            <HorizontalStackLayout
+                                x:Name="PipCenterControls"
+                                Grid.Column="1"
+                                Spacing="8"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center">
+                                <Grid x:Name="PipSeekBackBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image Source="ic_rewind.png" Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate S004}"
+                                        ToolTipProperties.Text="{loc:Translate S004}"
+                                        Clicked="OnPipSeekBackClicked" />
+                                </Grid>
+
+                                <Grid x:Name="PipPlayPauseBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image
+                                                Source="{Binding PlayPauseIcon}"
+                                                Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate S069}"
+                                        ToolTipProperties.Text="{loc:Translate S069}"
+                                        Clicked="OnPipPlayPauseClicked" />
+                                </Grid>
+
+                                <Grid x:Name="PipSeekForwardBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image Source="ic_forward.png" Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate S003}"
+                                        ToolTipProperties.Text="{loc:Translate S003}"
+                                        Clicked="OnPipSeekForwardClicked" />
+                                </Grid>
+                            </HorizontalStackLayout>
+
+                            <!-- End: audio / audio-scrubber / playbackRate / closed-caption / fullscreen -->
+                            <HorizontalStackLayout
+                                x:Name="PipEndControls"
+                                Grid.Column="2"
+                                Spacing="4"
+                                HorizontalOptions="End"
+                                VerticalOptions="Center">
+                                <Grid x:Name="PipAudioBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image
+                                                Source="{Binding VolumeIcon}"
+                                                Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate Volume}"
+                                        ToolTipProperties.Text="{loc:Translate Volume}"
+                                        Clicked="OnPipMuteClicked" />
+                                </Grid>
+
+                                <Slider
+                                    x:Name="PipVolumeBar"
+                                    WidthRequest="64"
+                                    VerticalOptions="Center"
+                                    Minimum="0"
+                                    Maximum="1"
+                                    MinimumTrackColor="White"
+                                    MaximumTrackColor="#969696"
+                                    ThumbColor="White"
+                                    Value="{Binding EffectiveVolume, Mode=TwoWay}"
+                                    SemanticProperties.Description="{loc:Translate Volume}" />
+
+                                <Grid x:Name="PipSpeedBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image Source="ic_speed.png" Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate Speed}"
+                                        ToolTipProperties.Text="{loc:Translate Speed}"
+                                        Clicked="OnPipSpeedClicked" />
+                                </Grid>
+
+                                <Grid x:Name="PipCcBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image Source="ic_subtitles.png" Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate Subtitles}"
+                                        ToolTipProperties.Text="{loc:Translate Subtitles}"
+                                        Clicked="OnSubtitlesClicked" />
+                                </Grid>
+
+                                <Grid x:Name="PipFullscreenBox" WidthRequest="32" HeightRequest="32">
+                                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 4" BackgroundColor="Transparent">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="#40FFFFFF" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Grid Padding="7" InputTransparent="true">
+                                            <Image
+                                                Source="ic_fullscreen.png"
+                                                Aspect="AspectFit" />
+                                        </Grid>
+                                    </Border>
+                                    <Button
+                                        BackgroundColor="Transparent"
+                                        BorderWidth="0"
+                                        CornerRadius="4"
+                                        Padding="0"
+                                        MinimumHeightRequest="16"
+                                        MinimumWidthRequest="16"
+                                        SemanticProperties.Description="{loc:Translate S192}"
+                                        ToolTipProperties.Text="{loc:Translate S192}"
+                                        Clicked="OnPipFullscreenClicked" />
+                                </Grid>
+                            </HorizontalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <!-- Firefox playbackRateSettings popover (#2B2A33) -->
+                    <Border
+                        x:Name="PipSpeedPanel"
+                        IsVisible="False"
+                        BackgroundColor="#2B2A33"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 8"
+                        Padding="12"
                         HorizontalOptions="End"
                         VerticalOptions="End"
-                        Margin="0,0,0,8"
-                        InputTransparent="true" />
+                        Margin="0,0,24,62">
+                        <VerticalStackLayout Spacing="8" WidthRequest="210">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="{loc:Translate Speed}" TextColor="White" FontFamily="OpenSansSemibold" FontSize="12" />
+                                <Label Grid.Column="1" Text="{Binding PlaybackRateText}" TextColor="#00DDFF" FontFamily="OpenSansSemibold" FontSize="12" />
+                            </Grid>
+                            <Slider
+                                x:Name="PipSpeedSlider"
+                                Minimum="0.25"
+                                Maximum="2"
+                                MinimumTrackColor="#00DDFF"
+                                MaximumTrackColor="#6E6E78"
+                                ThumbColor="White"
+                                Value="{Binding CurrentPlaybackRate, Mode=OneWay}"
+                                ValueChanged="OnPipSpeedSliderChanged" />
+                            <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
+                                <Button Text="0.75×" FontSize="11" Padding="0" HeightRequest="28" MinimumHeightRequest="28" CornerRadius="4" BackgroundColor="#3E3D47" TextColor="White" Clicked="OnPipSpeedPresetClicked" CommandParameter="0.75" />
+                                <Button Grid.Column="1" Text="1×" FontSize="11" Padding="0" HeightRequest="28" MinimumHeightRequest="28" CornerRadius="4" BackgroundColor="#3E3D47" TextColor="White" Clicked="OnPipSpeedPresetClicked" CommandParameter="1" />
+                                <Button Grid.Column="2" Text="1.25×" FontSize="11" Padding="0" HeightRequest="28" MinimumHeightRequest="28" CornerRadius="4" BackgroundColor="#3E3D47" TextColor="White" Clicked="OnPipSpeedPresetClicked" CommandParameter="1.25" />
+                                <Button Grid.Column="3" Text="1.5×" FontSize="11" Padding="0" HeightRequest="28" MinimumHeightRequest="28" CornerRadius="4" BackgroundColor="#3E3D47" TextColor="White" Clicked="OnPipSpeedPresetClicked" CommandParameter="1.5" />
+                                <Button Grid.Column="4" Text="2×" FontSize="11" Padding="0" HeightRequest="28" MinimumHeightRequest="28" CornerRadius="4" BackgroundColor="#3E3D47" TextColor="White" Clicked="OnPipSpeedPresetClicked" CommandParameter="2" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
                 </Grid>
             </Grid>
             <VerticalStackLayout
@@ -392,21 +718,23 @@
                 </Grid>
                 <Label Text="{loc:Translate S159}" TextColor="White" FontSize="13" />
             </VerticalStackLayout>
-            <Border
-                Margin="20,0,0,96"
-                Padding="16,6,6,6"
-                HorizontalOptions="Start"
-                VerticalOptions="End"
-                StrokeThickness="1"
-                Stroke="#28FFFFFF"
-                StrokeShape="RoundRectangle 10"
-                BackgroundColor="#CC16191D"
-                IsVisible="{Binding HasResumeNotice}">
-                <HorizontalStackLayout Spacing="12">
-                    <Label Text="{Binding ResumeNotice}" TextColor="White" FontSize="13" VerticalOptions="Center" />
-                    <Button Text="{loc:Translate S019}" Style="{StaticResource SmallButton}" Clicked="OnRestartClicked" />
-                </HorizontalStackLayout>
-            </Border>
+            <Grid x:Name="ResumePromptHost" InputTransparent="true" CascadeInputTransparent="false">
+                <Border
+                    Margin="20,0,0,96"
+                    Padding="16,6,6,6"
+                    HorizontalOptions="Start"
+                    VerticalOptions="End"
+                    StrokeThickness="1"
+                    Stroke="#28FFFFFF"
+                    StrokeShape="RoundRectangle 10"
+                    BackgroundColor="#CC16191D"
+                    IsVisible="{Binding HasResumeNotice}">
+                    <HorizontalStackLayout Spacing="12">
+                        <Label Text="{Binding ResumeNotice}" TextColor="White" FontSize="13" VerticalOptions="Center" />
+                        <Button Text="{loc:Translate S019}" Style="{StaticResource SmallButton}" Clicked="OnRestartClicked" />
+                    </HorizontalStackLayout>
+                </Border>
+            </Grid>
             <VerticalStackLayout
                 Padding="32"
                 Spacing="16"

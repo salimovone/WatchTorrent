@@ -22,6 +22,10 @@ namespace WatchTorrent.Views
         private bool _menuOpen;
         private bool _isDraggingSeek;
         private bool _isUpdatingSeekBar;
+        private bool _pipWasPlaying;
+        private bool _pipPointerInside;
+        private bool _pipPanelOpen;
+        private bool _isUpdatingPipSpeedSlider;
         private bool _controlsVisible = true;
         private bool _started;
         private bool _leaving;
@@ -484,9 +488,14 @@ namespace WatchTorrent.Views
             {
                 PipControls.Opacity = visible ? 1 : 0;
                 PipControls.CascadeInputTransparent = !visible;
-                PipControls.IsEnabled = visible;
+                PipControls.IsEnabled = true;
                 Controls.CascadeInputTransparent = true;
                 Controls.IsEnabled = false;
+                if (!visible && _pipPanelOpen)
+                {
+                    PipSpeedPanel.IsVisible = false;
+                    _pipPanelOpen = false;
+                }
             }
             else
             {
@@ -495,6 +504,8 @@ namespace WatchTorrent.Views
                 Controls.IsEnabled = visible;
                 PipControls.CascadeInputTransparent = true;
                 PipControls.IsEnabled = false;
+                PipSpeedPanel.IsVisible = false;
+                _pipPanelOpen = false;
             }
             if (!visible)
             {
@@ -511,15 +522,17 @@ namespace WatchTorrent.Views
         {
             _hideControls?.Cancel();
             var hideControls = _hideControls = new CancellationTokenSource();
+            var delay = PictureInPicture.IsActive ? TimeSpan.FromSeconds(3) : ControlsTimeout;
 
             try
             {
                 while (true)
                 {
-                    await Task.Delay(ControlsTimeout, hideControls.Token);
+                    await Task.Delay(delay, hideControls.Token);
 
                     // Pauza, yuklanish va seek paytida boshqaruv ko'rinib turadi.
-                    if (_viewModel.IsPlaying && !_viewModel.IsLoading && !_viewModel.IsBuffering && !_isDraggingSeek && !_menuOpen)
+                    if (_viewModel.IsPlaying && !_viewModel.IsLoading && !_viewModel.IsBuffering && !_isDraggingSeek && !_menuOpen
+                        && !(PictureInPicture.IsActive && (_pipPointerInside || _pipPanelOpen)))
                     {
                         SetControlsVisible(false);
 
@@ -708,21 +721,223 @@ namespace WatchTorrent.Views
 
         private void OnExitPipClicked(object? sender, EventArgs e)
         {
+            PipSpeedPanel.IsVisible = false;
+            _pipPanelOpen = false;
             PictureInPicture.Exit();
+        }
+
+        private async void OnPipCloseClicked(object? sender, EventArgs e)
+        {
+            PipSpeedPanel.IsVisible = false;
+            _pipPanelOpen = false;
+#if WINDOWS
+            var shiftHeld = (GetAsyncKeyState(0x10) & 0x8000) != 0;
+            if (!shiftHeld)
+            {
+                _viewModel.Pause();
+            }
+#else
+            _viewModel.Pause();
+#endif
+            await LeaveAsync();
+        }
+
+        private void OnPipSeekBackClicked(object? sender, EventArgs e)
+        {
+            ShowControls();
+            _viewModel.SeekBy(-5);
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipPlayPauseClicked(object? sender, EventArgs e)
+        {
+            _viewModel.TogglePlay();
+            ShowControls();
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipSeekForwardClicked(object? sender, EventArgs e)
+        {
+            ShowControls();
+            _viewModel.SeekBy(5);
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipMuteClicked(object? sender, EventArgs e)
+        {
+            ShowControls();
+            _viewModel.ToggleMute();
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipSpeedClicked(object? sender, EventArgs e)
+        {
+            _pipPanelOpen = !PipSpeedPanel.IsVisible;
+            PipSpeedPanel.IsVisible = _pipPanelOpen;
+            if (_pipPanelOpen)
+            {
+                _isUpdatingPipSpeedSlider = true;
+                PipSpeedSlider.Value = _viewModel.CurrentPlaybackRate;
+                _isUpdatingPipSpeedSlider = false;
+            }
+            ShowControls();
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipSpeedSliderChanged(object? sender, ValueChangedEventArgs e)
+        {
+            if (_isUpdatingPipSpeedSlider) return;
+            _viewModel.ApplySpeed(e.NewValue);
+            ShowControls();
+        }
+
+        private void OnPipSpeedPresetClicked(object? sender, EventArgs e)
+        {
+            if (sender is Button { CommandParameter: string raw }
+                && double.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture, out var rate))
+            {
+                _viewModel.ApplySpeed(rate);
+                _isUpdatingPipSpeedSlider = true;
+                PipSpeedSlider.Value = _viewModel.CurrentPlaybackRate;
+                _isUpdatingPipSpeedSlider = false;
+            }
+            ShowControls();
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipFullscreenClicked(object? sender, EventArgs e)
+        {
+#if WINDOWS
+            PipSpeedPanel.IsVisible = false;
+            _pipPanelOpen = false;
+            PictureInPicture.TogglePipFullScreen();
+            EnsureKeyboardFocus(force: true);
+#else
+            PictureInPicture.Exit();
+#endif
+        }
+
+        private void OnPipSeekDragStarted(object? sender, EventArgs e)
+        {
+            _isDraggingSeek = true;
+            _pipWasPlaying = _viewModel.IsPlaying;
+            if (_pipWasPlaying) _viewModel.Pause();
+            ShowControls();
+        }
+
+        private void OnPipSeekDragCompleted(object? sender, EventArgs e)
+        {
+            _isDraggingSeek = false;
+            _viewModel.SeekTo(PipSeekBar.Value * _viewModel.DurationSeconds);
+            if (_pipWasPlaying) _viewModel.Play();
+            ShowControls();
+#if WINDOWS
+            EnsureKeyboardFocus(force: true);
+#endif
+        }
+
+        private void OnPipSeekValueChanged(object? sender, ValueChangedEventArgs e)
+        {
+            if (_isUpdatingSeekBar) return;
+            var targetSeconds = e.NewValue * _viewModel.DurationSeconds;
+            if (_isDraggingSeek)
+            {
+                _viewModel.SeekTo(targetSeconds);
+            }
+            else
+            {
+                _viewModel.SeekTo(targetSeconds);
+                ShowControls();
+            }
+        }
+
+        private void OnPipOverlaySizeChanged(object? sender, EventArgs e)
+        {
+            UpdatePipResponsiveLayout(PipOverlay.Width, PipOverlay.Height);
+        }
+
+        private double _lastPipBtnSize = -1;
+        private int _lastPipLayoutMask = -1;
+
+        private void UpdatePipResponsiveLayout(double width, double height)
+        {
+            if (width <= 0 || height <= 0) return;
+
+            var btnSize = Math.Round(Math.Clamp(Math.Max(width, height) * 0.10, 16, 32));
+            if (Math.Abs(btnSize - _lastPipBtnSize) >= 0.5)
+            {
+                _lastPipBtnSize = btnSize;
+                PipUnpipBox.WidthRequest = PipUnpipBox.HeightRequest = btnSize;
+                PipCloseBox.WidthRequest = PipCloseBox.HeightRequest = btnSize;
+                PipSeekBackBox.WidthRequest = PipSeekBackBox.HeightRequest = btnSize;
+                PipPlayPauseBox.WidthRequest = PipPlayPauseBox.HeightRequest = btnSize;
+                PipSeekForwardBox.WidthRequest = PipSeekForwardBox.HeightRequest = btnSize;
+                PipAudioBox.WidthRequest = PipAudioBox.HeightRequest = btnSize;
+                PipSpeedBox.WidthRequest = PipSpeedBox.HeightRequest = btnSize;
+                PipCcBox.WidthRequest = PipCcBox.HeightRequest = btnSize;
+                PipFullscreenBox.WidthRequest = PipFullscreenBox.HeightRequest = btnSize;
+            }
+
+            var isCompactWidth = width <= 300;
+            var hideScrubber = height <= 190 || width <= 300;
+            var hideTimestamp = width <= 400 || isCompactWidth;
+            var hideExtraTools = width <= 390 || (height <= 220 && width > 630);
+            var showVolumeBar = width >= 540 && height > 220;
+            var showFullscreen = width > 340;
+            var compactBottom = height <= 160;
+
+            var mask = (isCompactWidth ? 1 : 0)
+                | (hideScrubber ? 2 : 0)
+                | (hideTimestamp ? 4 : 0)
+                | (hideExtraTools ? 8 : 0)
+                | (showVolumeBar ? 16 : 0)
+                | (showFullscreen ? 32 : 0)
+                | (compactBottom ? 64 : 0);
+
+            if (mask == _lastPipLayoutMask) return;
+            _lastPipLayoutMask = mask;
+
+            PipScrubberRow.IsVisible = !hideScrubber;
+            PipTimestampLabel.IsVisible = !hideTimestamp;
+            PipSeekBackBox.IsVisible = !isCompactWidth;
+            PipSeekForwardBox.IsVisible = !isCompactWidth;
+            PipVolumeBar.IsVisible = showVolumeBar;
+            PipSpeedBox.IsVisible = !hideExtraTools;
+            PipCcBox.IsVisible = !hideExtraTools;
+            PipFullscreenBox.IsVisible = showFullscreen;
+            PipLowerBar.Margin = isCompactWidth ? new Thickness(12, 0) : new Thickness(24, 0);
+            PipBottomControls.Margin = new Thickness(0, 0, 0, compactBottom ? 6 : 14);
         }
 
         /// <summary>Kichik oynada faqat video ko'rinadi; katta ekranga qaytganda boshqaruv ko'rsatiladi.</summary>
         private void OnPictureInPictureChanged(object? sender, EventArgs e)
         {
 #if WINDOWS
+            PipSpeedPanel.IsVisible = false;
+            _pipPanelOpen = false;
+            ResumePromptHost.IsVisible = !PictureInPicture.IsActive;
             if (PictureInPicture.IsActive)
             {
                 DropdownMenu.Dismiss(this);
                 PlaylistOverlay.IsVisible = false;
+                UpdatePipResponsiveLayout(PipOverlay.Width, PipOverlay.Height);
                 ShowControls();
             }
             else
             {
+                _pipPointerInside = false;
                 ShowControls();
             }
             EnsureKeyboardFocus(force: true);
@@ -812,6 +1027,7 @@ namespace WatchTorrent.Views
             }
 
             SeekBar.Value = Math.Min(_viewModel.PositionSeconds, SeekBar.Maximum);
+            PipSeekBar.Value = _viewModel.PlaybackFraction;
 
             _isUpdatingSeekBar = false;
         }
@@ -958,11 +1174,28 @@ namespace WatchTorrent.Views
             EnsureKeyboardFocus();
         }
 
+        private Microsoft.UI.Xaml.Controls.Panel? _hoverPanel;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
+
         private void AttachKeyboardTarget()
         {
             if (_isShutDown || Overlay.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.Panel panel)
             {
                 return;
+            }
+
+            if (!ReferenceEquals(_hoverPanel, panel))
+            {
+                if (_hoverPanel != null)
+                {
+                    _hoverPanel.PointerEntered -= OnOverlayPointerEntered;
+                    _hoverPanel.PointerExited -= OnOverlayPointerExited;
+                }
+                _hoverPanel = panel;
+                panel.PointerEntered += OnOverlayPointerEntered;
+                panel.PointerExited += OnOverlayPointerExited;
             }
 
             _keyboardTarget ??= new Microsoft.UI.Xaml.Controls.ContentControl
@@ -989,9 +1222,33 @@ namespace WatchTorrent.Views
                 _keyboardRoot = null;
             }
 
+            if (_hoverPanel != null)
+            {
+                _hoverPanel.PointerEntered -= OnOverlayPointerEntered;
+                _hoverPanel.PointerExited -= OnOverlayPointerExited;
+                _hoverPanel = null;
+            }
+
             if (_keyboardTarget != null && _keyboardTarget.Parent is Microsoft.UI.Xaml.Controls.Panel panel)
             {
                 panel.Children.Remove(_keyboardTarget);
+            }
+        }
+
+        private void OnOverlayPointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (_isShutDown || !PictureInPicture.IsActive || e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) return;
+            _pipPointerInside = true;
+            ShowControls();
+        }
+
+        private void OnOverlayPointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (_isShutDown || !PictureInPicture.IsActive || e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) return;
+            _pipPointerInside = false;
+            if (!_pipPanelOpen && _viewModel.IsPlaying && !_isDraggingSeek && !_menuOpen)
+            {
+                HideControls();
             }
         }
 
@@ -1018,10 +1275,11 @@ namespace WatchTorrent.Views
                 return;
             }
 
+            var activeControls = PictureInPicture.IsActive ? (View)PipControls : Controls;
             if (!force
                 && _controlsVisible
                 && focused is Microsoft.UI.Xaml.UIElement { Visibility: Microsoft.UI.Xaml.Visibility.Visible } element
-                && Controls.Handler?.PlatformView is Microsoft.UI.Xaml.DependencyObject controlsRoot
+                && activeControls.Handler?.PlatformView is Microsoft.UI.Xaml.DependencyObject controlsRoot
                 && IsDescendantOf(element, controlsRoot))
             {
                 return;
@@ -1067,19 +1325,62 @@ namespace WatchTorrent.Views
                 return;
             }
 
+            var ctrlHeld = (GetAsyncKeyState(0x11) & 0x8000) != 0;
+            var shiftHeld = (GetAsyncKeyState(0x10) & 0x8000) != 0;
+
+            if (PictureInPicture.IsActive && _pipPanelOpen && e.Key == global::Windows.System.VirtualKey.Escape)
+            {
+                PipSpeedPanel.IsVisible = false;
+                _pipPanelOpen = false;
+                e.Handled = true;
+                return;
+            }
+
+            if (PictureInPicture.IsActive && ctrlHeld && e.Key == global::Windows.System.VirtualKey.W && !e.KeyStatus.WasKeyDown)
+            {
+                _viewModel.Pause();
+                e.Handled = true;
+                await LeaveAsync();
+                return;
+            }
+
             switch (e.Key)
             {
                 case global::Windows.System.VirtualKey.Left:
                 case global::Windows.System.VirtualKey.J:
                     ShowControls();
-                    _viewModel.SeekBy(-SeekStepSeconds);
-                    _ = ShowSeekFeedbackAsync("« 10 s", LayoutOptions.Start);
+                    if (PictureInPicture.IsActive)
+                    {
+                        var step = ctrlHeld ? _viewModel.DurationSeconds * 0.1 : 5;
+                        _viewModel.SeekBy(-step);
+                    }
+                    else
+                    {
+                        _viewModel.SeekBy(-SeekStepSeconds);
+                        _ = ShowSeekFeedbackAsync("« 10 s", LayoutOptions.Start);
+                    }
                     break;
                 case global::Windows.System.VirtualKey.Right:
                 case global::Windows.System.VirtualKey.L:
                     ShowControls();
-                    _viewModel.SeekBy(SeekStepSeconds);
-                    _ = ShowSeekFeedbackAsync("10 s »", LayoutOptions.End);
+                    if (PictureInPicture.IsActive)
+                    {
+                        var step = ctrlHeld ? _viewModel.DurationSeconds * 0.1 : 5;
+                        _viewModel.SeekBy(step);
+                    }
+                    else
+                    {
+                        _viewModel.SeekBy(SeekStepSeconds);
+                        _ = ShowSeekFeedbackAsync("10 s »", LayoutOptions.End);
+                    }
+                    break;
+                case global::Windows.System.VirtualKey.Home when PictureInPicture.IsActive:
+                    ShowControls();
+                    _viewModel.SeekTo(0);
+                    break;
+                case global::Windows.System.VirtualKey.End when PictureInPicture.IsActive:
+                    ShowControls();
+                    _viewModel.SeekTo(Math.Max(0, _viewModel.DurationSeconds - 1));
                     break;
                 case global::Windows.System.VirtualKey.Space:
                 case global::Windows.System.VirtualKey.K:
@@ -1092,26 +1393,47 @@ namespace WatchTorrent.Views
 
                     break;
                 case global::Windows.System.VirtualKey.Up:
-                    _viewModel.AdjustVolume(0.05);
-                    ShowVolumeIndicator();
+                    if (PictureInPicture.IsActive && ctrlHeld)
+                    {
+                        _viewModel.IsMuted = false;
+                    }
+                    else
+                    {
+                        _viewModel.AdjustVolume(0.05);
+                        if (!PictureInPicture.IsActive) ShowVolumeIndicator();
+                    }
                     break;
                 case global::Windows.System.VirtualKey.Down:
-                    _viewModel.AdjustVolume(-0.05);
-                    ShowVolumeIndicator();
+                    if (PictureInPicture.IsActive && ctrlHeld)
+                    {
+                        _viewModel.IsMuted = true;
+                    }
+                    else
+                    {
+                        _viewModel.AdjustVolume(-0.05);
+                        if (!PictureInPicture.IsActive) ShowVolumeIndicator();
+                    }
                     break;
                 case global::Windows.System.VirtualKey.M:
                     if (!e.KeyStatus.WasKeyDown)
                     {
                         _viewModel.ToggleMute();
-                        ShowVolumeIndicator();
+                        if (!PictureInPicture.IsActive) ShowVolumeIndicator();
                     }
 
+                    break;
+                case (global::Windows.System.VirtualKey)188 when shiftHeld && PictureInPicture.IsActive:
+                    if (!e.KeyStatus.WasKeyDown) _viewModel.CycleSpeed(-1);
+                    break;
+                case (global::Windows.System.VirtualKey)190 when shiftHeld && PictureInPicture.IsActive:
+                    if (!e.KeyStatus.WasKeyDown) _viewModel.CycleSpeed(1);
                     break;
                 case global::Windows.System.VirtualKey.F:
                 case global::Windows.System.VirtualKey.F11:
                     if (!e.KeyStatus.WasKeyDown)
                     {
-                        PlayerWindow.ToggleFullScreen();
+                        if (PictureInPicture.IsActive) PictureInPicture.TogglePipFullScreen();
+                        else PlayerWindow.ToggleFullScreen();
                     }
 
                     break;
@@ -1135,6 +1457,9 @@ namespace WatchTorrent.Views
                         await PlayNextAsync();
                     }
 
+                    break;
+                case global::Windows.System.VirtualKey.Escape when PictureInPicture.IsPipFullScreen:
+                    PictureInPicture.TogglePipFullScreen();
                     break;
                 case global::Windows.System.VirtualKey.Escape when PictureInPicture.IsActive:
                     PictureInPicture.Exit();

@@ -107,6 +107,7 @@ namespace WatchTorrent
             if (Microsoft.UI.Windowing.AppWindowTitleBar.IsCustomizationSupported())
             {
                 var bg = global::Windows.UI.Color.FromArgb(255, 18, 20, 23);
+                var transparent = global::Windows.UI.Color.FromArgb(0, 0, 0, 0);
                 var hover = global::Windows.UI.Color.FromArgb(255, 42, 46, 52);
                 var pressed = global::Windows.UI.Color.FromArgb(255, 56, 61, 68);
                 var fg = global::Windows.UI.Color.FromArgb(255, 245, 247, 242);
@@ -117,13 +118,13 @@ namespace WatchTorrent
                 titleBar.ForegroundColor = fg;
                 titleBar.InactiveBackgroundColor = bg;
                 titleBar.InactiveForegroundColor = muted;
-                titleBar.ButtonBackgroundColor = bg;
+                titleBar.ButtonBackgroundColor = transparent;
                 titleBar.ButtonForegroundColor = fg;
                 titleBar.ButtonHoverBackgroundColor = hover;
                 titleBar.ButtonHoverForegroundColor = fg;
                 titleBar.ButtonPressedBackgroundColor = pressed;
                 titleBar.ButtonPressedForegroundColor = fg;
-                titleBar.ButtonInactiveBackgroundColor = bg;
+                titleBar.ButtonInactiveBackgroundColor = transparent;
                 titleBar.ButtonInactiveForegroundColor = muted;
             }
         }
