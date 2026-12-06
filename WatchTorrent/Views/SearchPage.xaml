@@ -7,15 +7,15 @@
     xmlns:vm="clr-namespace:WatchTorrent.ViewModels"
     x:Class="WatchTorrent.Views.SearchPage"
     Title="{loc:Translate S143}"
-    Shell.NavBarIsVisible="true"
+    Shell.NavBarIsVisible="{OnPlatform WinUI=False, Default=True}"
     x:DataType="vm:SearchViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" MaximumWidthRequest="1040">
-        <VerticalStackLayout Padding="20,16,20,16" Spacing="12">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <Grid RowDefinitions="Auto,Auto,*" MaximumWidthRequest="{OnPlatform WinUI=1440, Default=1040}">
+        <VerticalStackLayout Padding="{OnPlatform WinUI='24,20,24,12', Default='20,16,20,16'}" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <Border
-                    Stroke="{StaticResource StrokeColor}"
+                    Stroke="{OnPlatform WinUI={StaticResource WinGlassStroke}, Default={StaticResource StrokeColor}}"
                     StrokeShape="RoundRectangle 8"
-                    BackgroundColor="{StaticResource Surface}">
+                    BackgroundColor="{OnPlatform WinUI={StaticResource WinSurface}, Default={StaticResource Surface}}">
                     <SearchBar
                         x:Name="SearchInput"
                         Text="{Binding Query}"
@@ -27,7 +27,7 @@
         </VerticalStackLayout>
         <Grid
             Grid.Row="1"
-            Padding="20,0,20,8"
+            Padding="{OnPlatform WinUI='24,0,24,10', Default='20,0,20,8'}"
             ColumnDefinitions="*,Auto"
             ColumnSpacing="12"
             IsVisible="{Binding HasResults}">
@@ -39,13 +39,17 @@
         <CollectionView
             x:Name="ResultsList"
             Grid.Row="2"
+            Margin="{OnPlatform WinUI='18,0,18,20', Default='0'}"
             ItemsSource="{Binding Items}"
             ItemsUpdatingScrollMode="KeepScrollOffset"
-            ItemTemplate="{StaticResource TorrentRowTemplate}"
+            ItemTemplate="{OnPlatform WinUI={StaticResource DesktopTorrentCardTemplate}, Default={StaticResource TorrentRowTemplate}}"
             SelectionMode="Single"
             SelectionChanged="OnTorrentSelected"
             RemainingItemsThreshold="5"
             RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout x:Name="ResultsGridLayout" Orientation="Vertical" Span="{OnPlatform WinUI=2, Default=1}" />
+            </CollectionView.ItemsLayout>
             <CollectionView.Footer>
                 <VerticalStackLayout Padding="20,12,20,24" Spacing="8">
                     <ActivityIndicator IsRunning="{Binding IsLoadingMore}" IsVisible="{Binding IsLoadingMore}" HeightRequest="28" />

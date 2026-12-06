@@ -390,6 +390,12 @@ namespace WatchTorrent.Services
         public static void ToggleFullScreen()
         {
 #if WINDOWS
+            if (PictureInPicture.IsActive)
+            {
+                PictureInPicture.Exit();
+                return;
+            }
+
             SetFullScreen(!IsFullScreen);
 #endif
         }

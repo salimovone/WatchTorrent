@@ -16,6 +16,8 @@ namespace WatchTorrent.Services
             ".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".smi"
         };
 
+        public static IReadOnlyCollection<string> SupportedSubtitleExtensions => SubtitleExtensions;
+
         public static bool IsVideo(ITorrentFile file)
         {
             return VideoExtensions.Contains(Path.GetExtension(file.Path));

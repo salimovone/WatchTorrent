@@ -42,7 +42,7 @@ Install the **Desktop development with C++** workload for Visual Studio 2026, in
 
 Run `WatchTorrent.exe` from `artifacts/windows/`.
 
-To create the Windows setup executable with WiX, run `./scripts/build.ps1 -Target WindowsInstaller`. The script publishes the app and bundles its runtime and native libraries into the installer in `artifacts/windows-installer/`.
+The installer uses WiX Toolset v7, which requires accepting the [OSMF EULA](https://wixtoolset.org/osmf/); acceptance is recorded in `WatchTorrent.Installer/Installer.props` (`AcceptEula`). To create the Windows setup executable with WiX, run `./scripts/build.ps1 -Target WindowsInstaller`. The script publishes the app and bundles its runtime and native libraries into the installer in `artifacts/windows-installer/`.
 
 ### Android
 

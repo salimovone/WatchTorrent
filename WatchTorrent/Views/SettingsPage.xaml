@@ -11,8 +11,8 @@
     x:DataType="vm:SettingsViewModel">
     <ContentPage.Resources>
         <Style x:Key="SettingCard" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
-            <Setter Property="Stroke" Value="{StaticResource StrokeColor}" />
+            <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinSurface}, Default={StaticResource Surface}}" />
+            <Setter Property="Stroke" Value="{OnPlatform WinUI={StaticResource WinGlassStroke}, Default={StaticResource StrokeColor}}" />
             <Setter Property="StrokeThickness" Value="1" />
             <Setter Property="StrokeShape" Value="RoundRectangle 10" />
             <Setter Property="Padding" Value="14,0" />
@@ -45,6 +45,20 @@
             <Setter Property="MinimumHeightRequest" Value="48" />
             <Setter Property="HeightRequest" Value="48" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <Setter.Value>
+                    <VisualStateGroupList>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <VisualState.Setters>
+                                    <Setter Property="BackgroundColor" Value="#14FFFFFF" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateGroupList>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="SettingReset" TargetType="Button" BasedOn="{StaticResource GhostButton}">
             <Setter Property="BackgroundColor" Value="Transparent" />
@@ -71,7 +85,7 @@
                         <Label Text="{loc:Translate LanguageHelp}" Style="{StaticResource SettingDescription}" />
                     </VerticalStackLayout>
             </VerticalStackLayout>
-            <VerticalStackLayout Spacing="12">
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding CanSwitchHdr}">
                 <Label Text="{loc:Translate S195}" Style="{StaticResource SectionTitle}" />
                     <VerticalStackLayout Spacing="8">
                         <Border Style="{StaticResource SettingCard}">

@@ -9,8 +9,8 @@
     Title="{loc:Translate S247}"
     Shell.NavBarIsVisible="false"
     x:DataType="vm:DownloadsViewModel">
-    <Grid RowDefinitions="Auto,*" MaximumWidthRequest="1040">
-        <VerticalStackLayout Padding="20,20,20,16" Spacing="8">
+    <Grid RowDefinitions="Auto,*" MaximumWidthRequest="{OnPlatform WinUI=1440, Default=1040}">
+        <VerticalStackLayout Padding="{OnPlatform WinUI='24,20,24,14', Default='20,20,20,16'}" Spacing="8">
             <Label Text="{loc:Translate S247}" Style="{StaticResource PageTitle}" />
             <Label Text="{Binding EngineStatus}" Style="{StaticResource Muted}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding PartnerDownloads}" Spacing="6">
@@ -27,11 +27,30 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
         </VerticalStackLayout>
-        <CollectionView Grid.Row="1" ItemsSource="{Binding Items}" SelectionMode="Single" SelectionChanged="OnDownloadSelected">
+        <CollectionView
+            Grid.Row="1"
+            Margin="{OnPlatform WinUI='16,0,16,20', Default='0'}"
+            ItemsSource="{Binding Items}"
+            SelectionMode="Single"
+            SelectionChanged="OnDownloadSelected">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout x:Name="DownloadsGridLayout" Orientation="Vertical" Span="1" />
+            </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="services:DownloadItem">
-                    <Grid Padding="20,0,20,16">
-                        <Border Style="{StaticResource Card}">
+                    <Grid Padding="{OnPlatform WinUI='8,0,8,16', Default='20,0,20,16'}">
+                        <Border Style="{StaticResource Card}" StrokeThickness="1">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinSurfaceHover}, Default={StaticResource Surface2}}" />
+                                            <Setter Property="Stroke" Value="{OnPlatform WinUI={StaticResource WinGlassStrokeHover}, Default='#505559'}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
                             <VerticalStackLayout Spacing="12">
                                 <Grid ColumnDefinitions="*,44" ColumnSpacing="8">
                                     <VerticalStackLayout Spacing="4" VerticalOptions="Center">

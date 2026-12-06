@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     x:Class="WatchTorrent.Views.ImageViewerPage"
     BackgroundColor="Black"
+    Shell.FlyoutBehavior="Disabled"
     Shell.NavBarIsVisible="false"
     Shell.TabBarIsVisible="false">
     <Shell.BackButtonBehavior>

@@ -77,14 +77,25 @@ public static class DropdownMenu
                 BorderWidth = 0,
                 AutomationId = $"DropdownOption{i}"
             };
+            if (!current)
+            {
+                var normalState = new VisualState { Name = "Normal" };
+                normalState.Setters.Add(new Setter { Property = VisualElement.BackgroundColorProperty, Value = Colors.Transparent });
+                var hoverState = new VisualState { Name = "PointerOver" };
+                hoverState.Setters.Add(new Setter { Property = VisualElement.BackgroundColorProperty, Value = Theme(OperatingSystem.IsWindows() ? "WinGlassButtonHover" : "Surface2") });
+                var group = new VisualStateGroup { Name = "CommonStates" };
+                group.States.Add(normalState);
+                group.States.Add(hoverState);
+                VisualStateManager.SetVisualStateGroups(button, [group]);
+            }
             button.Clicked += (_, _) => Close(index);
             rows.Children.Add(button);
         }
 
         var menu = new Border
         {
-            BackgroundColor = Theme("Surface"),
-            Stroke = new SolidColorBrush(Theme("StrokeColor")),
+            BackgroundColor = Theme(OperatingSystem.IsWindows() ? "WinOverlay" : "Surface"),
+            Stroke = new SolidColorBrush(Theme(OperatingSystem.IsWindows() ? "WinGlassStroke" : "StrokeColor")),
             StrokeThickness = 1,
             StrokeShape = new RoundRectangle { CornerRadius = 12 },
             Padding = 0,

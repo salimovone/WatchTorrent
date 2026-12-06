@@ -49,7 +49,7 @@
     <value>Bekor qilish</value>
   </data>
   <data name="S015" xml:space="preserve">
-    <value>Bir telefonda offer yarating, ikkinchisida uni qabul qiling.</value>
+    <value>Bir qurilmada offer yarating, ikkinchisida uni qabul qiling.</value>
   </data>
   <data name="S016" xml:space="preserve">
     <value>Birga ko‘rish yoki keyinroq yuklab olishni tanlang.</value>
@@ -160,7 +160,7 @@
     <value>Faylni ochish</value>
   </data>
   <data name="S052" xml:space="preserve">
-    <value>Film bu telefonga yuklangan.</value>
+    <value>Film bu qurilmaga yuklangan.</value>
   </data>
   <data name="S053" xml:space="preserve">
     <value>Film qidirish</value>
@@ -829,13 +829,13 @@ Yuklanish foizini Yuklamalar bo‘limida ko‘rishingiz mumkin.</value>
     <value>Til</value>
   </data>
   <data name="DeviceLanguage" xml:space="preserve">
-    <value>Telefon tili</value>
+    <value>Qurilma tili</value>
   </data>
   <data name="LanguageHelp" xml:space="preserve">
-    <value>Dastlab telefon tili ishlatiladi. Til tanlovi avtomatik saqlanadi.</value>
+    <value>Dastlab qurilma tili ishlatiladi. Til tanlovi avtomatik saqlanadi.</value>
   </data>
   <data name="LanguageSystem" xml:space="preserve">
-    <value>Telefon tili (avtomatik)</value>
+    <value>Qurilma tili (avtomatik)</value>
   </data>
   <data name="NotConnected" xml:space="preserve">
     <value>Ulanmagan</value>
@@ -960,4 +960,9 @@ Yuklanish foizini Yuklamalar bo‘limida ko‘rishingiz mumkin.</value>
   <data name="StreamEndedEarly" xml:space="preserve">
     <value>Qolgan bo‘laklar yuklanmasidan video to‘xtadi.</value>
   </data>
+  <data name="DesktopCloudflareHelp" xml:space="preserve"><value>Boshqa internet tarmog‘ida urinib ko‘ring yoki kompyuter sanasi va vaqti to‘g‘ri ekanini tekshiring.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Yangilash</value></data>
+  <data name="SubtitleLoadFailed" xml:space="preserve"><value>Subtitr faylini yuklab bo‘lmadi.</value></data>
+  <data name="ChooseSubtitleFile" xml:space="preserve"><value>Fayldan tanlash…</value></data>
+  <data name="ExitPip" xml:space="preserve"><value>Kichik oynadan chiqish</value></data>
 </root>

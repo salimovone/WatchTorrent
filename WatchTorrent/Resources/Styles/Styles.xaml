@@ -52,7 +52,11 @@
                                     Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}" />
                             </VisualState.Setters>
                         </VisualState>
-                        <VisualState x:Name="PointerOver" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.88" />
+                            </VisualState.Setters>
+                        </VisualState>
                     </VisualStateGroup>
                 </VisualStateGroupList>
             </Setter.Value>
@@ -174,7 +178,11 @@
                                 <Setter Property="Opacity" Value="0.5" />
                             </VisualState.Setters>
                         </VisualState>
-                        <VisualState x:Name="PointerOver" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.88" />
+                            </VisualState.Setters>
+                        </VisualState>
                     </VisualStateGroup>
                 </VisualStateGroupList>
             </Setter.Value>
@@ -441,12 +449,12 @@
         <Setter Property="Padding" Value="0" />
         <Setter
             Property="BackgroundColor"
-            Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Bg}}" />
+            Value="{OnPlatform WinUI={StaticResource WinBg}, Default={AppThemeBinding Light={StaticResource White}, Dark={StaticResource Bg}}}" />
     </Style>
     <Style TargetType="Shell" ApplyToDerivedTypes="true">
         <Setter
             Property="Shell.BackgroundColor"
-            Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Bg}}" />
+            Value="{OnPlatform WinUI=Transparent, Default={AppThemeBinding Light={StaticResource White}, Dark={StaticResource Bg}}}" />
         <Setter
             Property="Shell.ForegroundColor"
             Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource TextPrimary}}" />
@@ -499,16 +507,17 @@
             Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray200}}" />
     </Style>
     <Style TargetType="Border" CanCascade="true" x:Key="Card">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
-        <Setter Property="Stroke" Value="{StaticResource StrokeColor}" />
-        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinSurface}, Default={StaticResource Surface}}" />
+        <Setter Property="Stroke" Value="{OnPlatform WinUI={StaticResource WinGlassStroke}, Default={StaticResource StrokeColor}}" />
+        <Setter Property="StrokeThickness" Value="{OnPlatform WinUI=1, Default=0}" />
         <Setter Property="StrokeShape" Value="RoundRectangle 12" />
         <Setter Property="Padding" Value="16" />
     </Style>
     <Style TargetType="Border" CanCascade="true" x:Key="Pill">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface2}" />
-        <Setter Property="StrokeThickness" Value="0" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 4" />
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinGlassPill}, Default={StaticResource Surface2}}" />
+        <Setter Property="Stroke" Value="{OnPlatform WinUI={StaticResource WinGlassStroke}, Default={StaticResource StrokeColor}}" />
+        <Setter Property="StrokeThickness" Value="{OnPlatform WinUI=1, Default=0}" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 6" />
         <Setter Property="Padding" Value="7,3" />
         <Setter Property="VerticalOptions" Value="Center" />
     </Style>
@@ -526,9 +535,36 @@
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
     </Style>
     <Style TargetType="Button" CanCascade="true" x:Key="GhostButton">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface2}" />
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinGlassButton}, Default={StaticResource Surface2}}" />
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
-        <Setter Property="BorderWidth" Value="0" />
+        <Setter Property="BorderColor" Value="{OnPlatform WinUI={StaticResource WinGlassStroke}, Default=Transparent}" />
+        <Setter Property="BorderWidth" Value="{OnPlatform WinUI=1, Default=0}" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <Setter.Value>
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinGlassButtonHover}, Default='#2F3336'}" />
+                                <Setter Property="BorderColor" Value="{OnPlatform WinUI={StaticResource WinGlassStrokeHover}, Default=Transparent}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Pressed">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinGlassButtonPressed}, Default='#1C1E20'}" />
+                                <Setter Property="Opacity" Value="0.9" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.45" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="Button" CanCascade="true" BasedOn="{StaticResource GhostButton}" x:Key="SmallButton">
         <Setter Property="FontSize" Value="13" />
@@ -544,7 +580,27 @@
         <Setter Property="Padding" Value="10" />
         <Setter Property="WidthRequest" Value="44" />
         <Setter Property="HeightRequest" Value="44" />
+        <Setter Property="CornerRadius" Value="22" />
         <Setter Property="Aspect" Value="AspectFit" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <Setter.Value>
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#33FFFFFF" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.45" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="Button" CanCascade="true" x:Key="PlayerBadgeButton">
         <Setter Property="BackgroundColor" Value="Transparent" />
@@ -571,6 +627,20 @@
         <Setter Property="HeightRequest" Value="64" />
         <Setter Property="CornerRadius" Value="32" />
         <Setter Property="BackgroundColor" Value="#66000000" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <Setter.Value>
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="#99000000" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="Label" CanCascade="true" x:Key="PageTitle">
         <Setter Property="FontFamily" Value="OpenSansSemibold" />

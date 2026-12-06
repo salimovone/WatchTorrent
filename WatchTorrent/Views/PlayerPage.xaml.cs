@@ -48,6 +48,12 @@ namespace WatchTorrent.Views
             _viewModel.CloseRequested += async (_, _) => await LeaveAsync();
             _viewModel.PlayerChanged += OnPlayerChanged;
             _viewModel.SelectOptionAsync = SelectPlayerOptionAsync;
+            _viewModel.PickSubtitleFileAsync = PickSubtitleFileAsync;
+            _viewModel.StatusMessageRequested += (_, text) => _ = ShowOsdAsync(text);
+#if WINDOWS
+            Loaded += (_, _) => AttachKeyboard();
+            Overlay.HandlerChanged += (_, _) => AttachKeyboardTarget();
+#endif
 #if ANDROID
             _viewModel.WaitForVideoSurface = () => _videoSurfaceReady;
 #endif
@@ -470,9 +476,35 @@ namespace WatchTorrent.Views
             // Visibility changes measure the shared video host again. Keep overlays
             // laid out when a hold begins/ends so the native video surface stays put.
             _controlsVisible = visible;
+#if WINDOWS
+            var inPip = PictureInPicture.IsActive;
+            Controls.IsVisible = !inPip;
+            PipOverlay.IsVisible = inPip;
+            if (inPip)
+            {
+                PipControls.Opacity = visible ? 1 : 0;
+                PipControls.CascadeInputTransparent = !visible;
+                PipControls.IsEnabled = visible;
+                Controls.CascadeInputTransparent = true;
+                Controls.IsEnabled = false;
+            }
+            else
+            {
+                Controls.Opacity = visible ? 1 : 0;
+                Controls.CascadeInputTransparent = !visible;
+                Controls.IsEnabled = visible;
+                PipControls.CascadeInputTransparent = true;
+                PipControls.IsEnabled = false;
+            }
+            if (!visible)
+            {
+                EnsureKeyboardFocus(force: true);
+            }
+#else
             Controls.Opacity = visible ? 1 : 0;
             Controls.CascadeInputTransparent = !visible;
             Controls.IsEnabled = visible;
+#endif
         }
 
         private async void ScheduleHideControls()
@@ -550,7 +582,80 @@ namespace WatchTorrent.Views
             _menuOpen = true;
             _hideControls?.Cancel();
             try { return await DropdownMenu.ShowAsync(_menuAnchor, options, selected); }
-            finally { _menuOpen = false; ShowControls(); }
+            finally
+            {
+                _menuOpen = false;
+                ShowControls();
+#if WINDOWS
+                EnsureKeyboardFocus(force: true);
+#endif
+            }
+        }
+
+        private async Task<string?> PickSubtitleFileAsync()
+        {
+            _menuOpen = true;
+            _hideControls?.Cancel();
+            try
+            {
+                var fileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                {
+                    { DevicePlatform.WinUI, MediaFiles.SupportedSubtitleExtensions },
+                    { DevicePlatform.Android, new[] { "*/*" } },
+                    { DevicePlatform.iOS, new[] { "public.item" } }
+                });
+
+                var result = await FilePicker.Default.PickAsync(new PickOptions
+                {
+                    PickerTitle = L.Get("Subtitr"),
+                    FileTypes = fileTypes
+                });
+
+                if (result == null)
+                {
+                    return null;
+                }
+
+                if (!string.IsNullOrWhiteSpace(result.FullPath) && File.Exists(result.FullPath))
+                {
+                    return result.FullPath;
+                }
+
+                // Android content:// URIs may not expose a direct path; copy to cache so LibVLC can open it.
+                var cacheDir = Path.Combine(FileSystem.CacheDirectory, "subtitles");
+                Directory.CreateDirectory(cacheDir);
+                var targetPath = Path.Combine(cacheDir, Path.GetFileName(result.FileName));
+                await using var source = await result.OpenReadAsync();
+                await using var destination = File.Create(targetPath);
+                await source.CopyToAsync(destination);
+                return targetPath;
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlertAsync(L.Get("Subtitr"), ex.Message, "OK");
+                return null;
+            }
+            finally
+            {
+                _menuOpen = false;
+                ShowControls();
+#if WINDOWS
+                EnsureKeyboardFocus(force: true);
+#endif
+            }
+        }
+
+        private void OnMuteClicked(object? sender, EventArgs e)
+        {
+            ShowControls();
+            _viewModel.ToggleMute();
+            ShowVolumeIndicator();
+        }
+
+        private void ShowVolumeIndicator()
+        {
+            ShowLevel(_viewModel.VolumeIcon, _viewModel.EffectiveVolume);
+            _ = HideLevelAsync();
         }
 
         private async void OnHdrClicked(object? sender, EventArgs e)
@@ -585,6 +690,7 @@ namespace WatchTorrent.Views
 
             ShowControls();
 
+#if ANDROID
             var openSettings = await DisplayAlertAsync(
                 L.Get("Kichik oyna o'chirilgan"),
                 L.Get("Telefon sozlamalarida WatchTorrent uchun «Picture-in-picture» (tasvir ichida tasvir) ruxsatini yoqing."),
@@ -595,11 +701,32 @@ namespace WatchTorrent.Views
             {
                 AppInfo.Current.ShowSettingsUI();
             }
+#else
+            await Task.CompletedTask;
+#endif
+        }
+
+        private void OnExitPipClicked(object? sender, EventArgs e)
+        {
+            PictureInPicture.Exit();
         }
 
         /// <summary>Kichik oynada faqat video ko'rinadi; katta ekranga qaytganda boshqaruv ko'rsatiladi.</summary>
         private void OnPictureInPictureChanged(object? sender, EventArgs e)
         {
+#if WINDOWS
+            if (PictureInPicture.IsActive)
+            {
+                DropdownMenu.Dismiss(this);
+                PlaylistOverlay.IsVisible = false;
+                ShowControls();
+            }
+            else
+            {
+                ShowControls();
+            }
+            EnsureKeyboardFocus(force: true);
+#else
             Overlay.IsVisible = !PictureInPicture.IsActive;
 
             if (PictureInPicture.IsActive)
@@ -610,6 +737,7 @@ namespace WatchTorrent.Views
             {
                 ShowControls();
             }
+#endif
         }
 
         private void OnPictureInPictureCommand(object? sender, PictureInPictureCommand command)
@@ -799,58 +927,123 @@ namespace WatchTorrent.Views
 
 #if WINDOWS
         private Microsoft.UI.Xaml.UIElement? _keyboardRoot;
+        private Microsoft.UI.Xaml.Controls.ContentControl? _keyboardTarget;
 
         /// <summary>
-        /// Windows klaviaturasi: ← / → — 10 soniya orqaga/oldinga, Space — pauza/davom, N — keyingi fayl,
-        /// F11 — to'liq ekran, Esc — to'liq ekrandan chiqish. Tugmalar oynaning ildiz elementida (Preview)
-        /// ushlanadi, shuning uchun fokus qaysi tugma yoki slider'da bo'lishidan qat'i nazar ishlaydi.
+        /// Windows klaviaturasi: ←/→/J/L — 10 s orqaga/oldinga, Space/K — pauza/davom,
+        /// ↑/↓ — ovoz, M — ovozni o'chirish, F/F11 — to'liq ekran, N — keyingi fayl, Esc — yopish/chiqish.
         /// </summary>
         private void AttachKeyboard()
         {
-            if (Window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window { Content: { } root })
+            if (_isShutDown)
             {
                 return;
             }
 
-            _keyboardRoot = root;
-            root.PreviewKeyDown += OnPreviewKeyDown;
-            root.PreviewKeyUp += OnPreviewKeyUp;
+            _window ??= Window ?? Application.Current?.Windows.FirstOrDefault();
+            if (_window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window { Content: { } root })
+            {
+                return;
+            }
 
+            if (!ReferenceEquals(_keyboardRoot, root))
+            {
+                DetachKeyboard();
+                _keyboardRoot = root;
+                root.PreviewKeyDown += OnPreviewKeyDown;
+                root.PreviewKeyUp += OnPreviewKeyUp;
+            }
+
+            AttachKeyboardTarget();
             EnsureKeyboardFocus();
+        }
+
+        private void AttachKeyboardTarget()
+        {
+            if (_isShutDown || Overlay.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.Panel panel)
+            {
+                return;
+            }
+
+            _keyboardTarget ??= new Microsoft.UI.Xaml.Controls.ContentControl
+            {
+                IsTabStop = true,
+                Width = 0,
+                Height = 0,
+                Opacity = 0,
+                IsHitTestVisible = false
+            };
+
+            if (!panel.Children.Contains(_keyboardTarget))
+            {
+                panel.Children.Insert(0, _keyboardTarget);
+            }
         }
 
         private void DetachKeyboard()
         {
-            if (_keyboardRoot == null)
+            if (_keyboardRoot != null)
+            {
+                _keyboardRoot.PreviewKeyDown -= OnPreviewKeyDown;
+                _keyboardRoot.PreviewKeyUp -= OnPreviewKeyUp;
+                _keyboardRoot = null;
+            }
+
+            if (_keyboardTarget != null && _keyboardTarget.Parent is Microsoft.UI.Xaml.Controls.Panel panel)
+            {
+                panel.Children.Remove(_keyboardTarget);
+            }
+        }
+
+        /// <summary>
+        /// Boshqaruv yashiringanda yoki video ustiga bosilganda fokus yo'qolib klaviatura hodisalari to'xtab
+        /// qolmasligi uchun fokus player'ning yashirin Control elementiga qaytariladi.
+        /// </summary>
+        private void EnsureKeyboardFocus(bool force = false)
+        {
+            if (_isShutDown || _menuOpen || PlaylistOverlay.IsVisible)
             {
                 return;
             }
 
-            _keyboardRoot.PreviewKeyDown -= OnPreviewKeyDown;
-            _keyboardRoot.PreviewKeyUp -= OnPreviewKeyUp;
-            _keyboardRoot = null;
-        }
-
-        /// <summary>
-        /// Boshqaruv yashiringanda fokusdagi tugma ham yo'qoladi va klaviatura hodisalari kelmay qoladi —
-        /// shunday paytda fokus oyna ildiziga qaytariladi.
-        /// </summary>
-        private void EnsureKeyboardFocus()
-        {
-            if (_keyboardRoot is not Microsoft.UI.Xaml.Controls.Control root || root.XamlRoot is not { } xamlRoot)
+            var xamlRoot = _keyboardRoot?.XamlRoot ?? _keyboardTarget?.XamlRoot;
+            if (xamlRoot == null)
             {
                 return;
             }
 
             var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xamlRoot);
-            if (ReferenceEquals(focused, root)
-                || _controlsVisible && focused is Microsoft.UI.Xaml.UIElement { Visibility: Microsoft.UI.Xaml.Visibility.Visible })
+            if (!force && ReferenceEquals(focused, _keyboardTarget))
             {
                 return;
             }
 
-            root.IsTabStop = true;
-            root.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+            if (!force
+                && _controlsVisible
+                && focused is Microsoft.UI.Xaml.UIElement { Visibility: Microsoft.UI.Xaml.Visibility.Visible } element
+                && Controls.Handler?.PlatformView is Microsoft.UI.Xaml.DependencyObject controlsRoot
+                && IsDescendantOf(element, controlsRoot))
+            {
+                return;
+            }
+
+            if (_keyboardTarget is { IsLoaded: true })
+            {
+                _keyboardTarget.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+            }
+        }
+
+        private static bool IsDescendantOf(Microsoft.UI.Xaml.DependencyObject element, Microsoft.UI.Xaml.DependencyObject ancestor)
+        {
+            for (var current = element; current != null; current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+            {
+                if (ReferenceEquals(current, ancestor))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private async void OnPreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
@@ -861,6 +1054,7 @@ namespace WatchTorrent.Views
                 e.Handled = e.Key == global::Windows.System.VirtualKey.Escape;
                 return;
             }
+
             if (PlaylistOverlay.IsVisible)
             {
                 // Ro'yxat ochiq: strelkalar ro'yxat bo'ylab yuradi, Esc uni yopadi.
@@ -876,21 +1070,62 @@ namespace WatchTorrent.Views
             switch (e.Key)
             {
                 case global::Windows.System.VirtualKey.Left:
+                case global::Windows.System.VirtualKey.J:
                     ShowControls();
                     _viewModel.SeekBy(-SeekStepSeconds);
                     _ = ShowSeekFeedbackAsync("« 10 s", LayoutOptions.Start);
                     break;
                 case global::Windows.System.VirtualKey.Right:
+                case global::Windows.System.VirtualKey.L:
                     ShowControls();
                     _viewModel.SeekBy(SeekStepSeconds);
                     _ = ShowSeekFeedbackAsync("10 s »", LayoutOptions.End);
                     break;
                 case global::Windows.System.VirtualKey.Space:
+                case global::Windows.System.VirtualKey.K:
                     // Tugma bosilib turilganda takrorlanmasin.
                     if (!e.KeyStatus.WasKeyDown)
                     {
                         ShowControls();
                         _viewModel.TogglePlay();
+                    }
+
+                    break;
+                case global::Windows.System.VirtualKey.Up:
+                    _viewModel.AdjustVolume(0.05);
+                    ShowVolumeIndicator();
+                    break;
+                case global::Windows.System.VirtualKey.Down:
+                    _viewModel.AdjustVolume(-0.05);
+                    ShowVolumeIndicator();
+                    break;
+                case global::Windows.System.VirtualKey.M:
+                    if (!e.KeyStatus.WasKeyDown)
+                    {
+                        _viewModel.ToggleMute();
+                        ShowVolumeIndicator();
+                    }
+
+                    break;
+                case global::Windows.System.VirtualKey.F:
+                case global::Windows.System.VirtualKey.F11:
+                    if (!e.KeyStatus.WasKeyDown)
+                    {
+                        PlayerWindow.ToggleFullScreen();
+                    }
+
+                    break;
+                case global::Windows.System.VirtualKey.P:
+                    if (!e.KeyStatus.WasKeyDown && PictureInPicture.IsSupported)
+                    {
+                        if (PictureInPicture.IsActive)
+                        {
+                            PictureInPicture.Exit();
+                        }
+                        else
+                        {
+                            PictureInPicture.Enter();
+                        }
                     }
 
                     break;
@@ -901,8 +1136,8 @@ namespace WatchTorrent.Views
                     }
 
                     break;
-                case global::Windows.System.VirtualKey.F11:
-                    PlayerWindow.ToggleFullScreen();
+                case global::Windows.System.VirtualKey.Escape when PictureInPicture.IsActive:
+                    PictureInPicture.Exit();
                     break;
                 case global::Windows.System.VirtualKey.Escape when PlayerWindow.IsFullScreen:
                     PlayerWindow.ToggleFullScreen();
@@ -920,9 +1155,18 @@ namespace WatchTorrent.Views
         /// </summary>
         private void OnPreviewKeyUp(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
         {
-            if (!PlaylistOverlay.IsVisible && e.Key is global::Windows.System.VirtualKey.Space
+            if (!_menuOpen && !PlaylistOverlay.IsVisible && e.Key is global::Windows.System.VirtualKey.Space
+                or global::Windows.System.VirtualKey.K
                 or global::Windows.System.VirtualKey.Left
                 or global::Windows.System.VirtualKey.Right
+                or global::Windows.System.VirtualKey.J
+                or global::Windows.System.VirtualKey.L
+                or global::Windows.System.VirtualKey.Up
+                or global::Windows.System.VirtualKey.Down
+                or global::Windows.System.VirtualKey.M
+                or global::Windows.System.VirtualKey.F
+                or global::Windows.System.VirtualKey.F11
+                or global::Windows.System.VirtualKey.P
                 or global::Windows.System.VirtualKey.N)
             {
                 e.Handled = true;

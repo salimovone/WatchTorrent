@@ -10,11 +10,22 @@ namespace WatchTorrent.Views
             InitializeComponent();
 
             BindingContext = viewModel;
+#if WINDOWS
+            SizeChanged += (_, _) => UpdateDesktopSpan();
+#endif
         }
+
+#if WINDOWS
+        private void UpdateDesktopSpan()
+        {
+            if (Width <= 0) return;
+            DownloadsGridLayout.Span = Width >= 880 ? 2 : 1;
+        }
+#endif
 
         private bool _openingDetails;
 
-        private async void OnSearchClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync(nameof(SearchPage));
+        private async void OnSearchClicked(object? sender, EventArgs e) => await Routes.OpenSearchAsync();
 
         private async void OnDownloadSelected(object? sender, SelectionChangedEventArgs e)
         {

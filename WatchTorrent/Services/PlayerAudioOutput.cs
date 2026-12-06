@@ -23,9 +23,13 @@ internal sealed class PlayerAudioOutput : IDisposable
     private volatile bool _closed;
     private volatile bool _paused;
     private volatile bool _writing;
+    private volatile float _volume = 1f;
+    private volatile bool _muted;
     private int _epoch;
     private int _reset;
     public bool IsClosed => _closed;
+    public float Volume { get => _volume; set => _volume = Math.Clamp(value, 0f, 1f); }
+    public bool Muted { get => _muted; set => _muted = value; }
     public Exception? Error { get; private set; }
     private sealed record Packet(short[] Samples, long Pts, int Epoch);
 
@@ -83,6 +87,7 @@ internal sealed class PlayerAudioOutput : IDisposable
         try
         {
             using var device = _createDevice();
+            var scaledBuffer = Array.Empty<short>();
             bool starting = true;
             bool wasPaused = false;
             while (!_closed)
@@ -114,7 +119,24 @@ internal sealed class PlayerAudioOutput : IDisposable
                         device.Resume();
                         starting = false;
                     }
-                    device.Write(packet.Samples, Current);
+                    var samples = packet.Samples;
+                    var gain = _muted ? 0f : _volume;
+                    if (gain <= 0f)
+                    {
+                        if (scaledBuffer.Length != samples.Length) scaledBuffer = new short[samples.Length];
+                        else Array.Clear(scaledBuffer, 0, scaledBuffer.Length);
+                        samples = scaledBuffer;
+                    }
+                    else if (gain < 0.999f)
+                    {
+                        if (scaledBuffer.Length != samples.Length) scaledBuffer = new short[samples.Length];
+                        for (int i = 0; i < samples.Length; i++)
+                        {
+                            scaledBuffer[i] = (short)Math.Clamp((int)MathF.Round(samples[i] * gain), short.MinValue, short.MaxValue);
+                        }
+                        samples = scaledBuffer;
+                    }
+                    device.Write(samples, Current);
                 }
                 finally { _writing = false; }
             }

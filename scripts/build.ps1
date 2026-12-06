@@ -95,7 +95,7 @@ try {
     switch -Regex ($Target) {
         '^Windows(Installer)?$' {
             $arguments += @('-r', 'win-x64', '-p:SelfContained=true', '-p:WindowsAppSDKSelfContained=true',
-                '-p:WindowsPackageType=None', '-p:PublishTrimmed=false')
+                '-p:WindowsPackageType=None', '-p:PublishTrimmed=true', '-p:TrimMode=partial')
         }
         'Android' {
             # A development-signed APK for installation/testing; store signing needs a release keystore.

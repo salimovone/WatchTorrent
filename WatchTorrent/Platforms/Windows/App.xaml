@@ -4,5 +4,76 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:maui="using:Microsoft.Maui"
     xmlns:local="using:WatchTorrent.WinUI">
-
+    <maui:MauiWinUIApplication.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#B215181C" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#B215181C" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPressed" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#33FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#B6FF2E" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemRevealBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="GridViewItemRevealBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#B215181C" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#B215181C" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPressed" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#33FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#B6FF2E" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </maui:MauiWinUIApplication.Resources>
 </maui:MauiWinUIApplication>

@@ -9,8 +9,9 @@
     Title="{loc:Translate S077}"
     Shell.NavBarIsVisible="false"
     x:DataType="vm:DiscoverViewModel">
-    <Grid RowDefinitions="Auto,*" MaximumWidthRequest="1040">
-        <VerticalStackLayout Padding="20,20,20,16" Spacing="16">
+    <Grid RowDefinitions="Auto,*" MaximumWidthRequest="{OnPlatform WinUI=1440, Default=1040}">
+        <!-- Mobile header -->
+        <VerticalStackLayout Padding="20,20,20,16" Spacing="16" IsVisible="{OnPlatform WinUI=False, Default=True}">
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="WatchTorrent" Style="{StaticResource PageTitle}" VerticalOptions="Center" />
                 <ImageButton
@@ -31,13 +32,75 @@
                     IsVisible="{Binding ShowRanges}" ItemsSource="{Binding Ranges}" SelectedItem="{Binding SelectedRange, Mode=TwoWay}" />
             </Grid>
         </VerticalStackLayout>
-        <RefreshView Grid.Row="1" IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}">
+        <!-- Desktop toolbar header -->
+        <Grid
+            Padding="24,20,24,14"
+            ColumnDefinitions="*,Auto,Auto,Auto,Auto"
+            ColumnSpacing="12"
+            IsVisible="{OnPlatform WinUI=True, Default=False}">
+            <Label Text="{loc:Translate S077}" Style="{StaticResource PageTitle}" VerticalOptions="Center" />
+            <controls:Dropdown
+                Grid.Column="1"
+                WidthRequest="220"
+                Title="{loc:Translate S194}"
+                ItemsSource="{Binding Categories}"
+                SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+            <controls:Dropdown
+                Grid.Column="2"
+                WidthRequest="140"
+                Title="{loc:Translate S033}"
+                IsVisible="{Binding ShowRanges}"
+                ItemsSource="{Binding Ranges}"
+                SelectedItem="{Binding SelectedRange, Mode=TwoWay}" />
+            <Button
+                Grid.Column="3"
+                Text="{loc:Translate Refresh}"
+                Style="{StaticResource GhostButton}"
+                HeightRequest="48"
+                MinimumHeightRequest="48"
+                Command="{Binding RefreshCommand}"
+                VerticalOptions="Center" />
+            <ImageButton
+                Grid.Column="4"
+                Source="tab_search.png"
+                BackgroundColor="{OnPlatform WinUI={StaticResource WinGlassButton}, Default={StaticResource Surface}}"
+                CornerRadius="10"
+                WidthRequest="48"
+                HeightRequest="48"
+                Padding="12"
+                Clicked="OnSearchClicked"
+                SemanticProperties.Description="{loc:Translate S055}"
+                ToolTipProperties.Text="{loc:Translate S142}" />
+        </Grid>
+
+        <!-- Mobile pull-to-refresh list -->
+        <RefreshView
+            Grid.Row="1"
+            IsVisible="{OnPlatform WinUI=False, Default=True}"
+            IsRefreshing="{Binding IsRefreshing}"
+            Command="{Binding RefreshCommand}">
             <CollectionView
                 ItemsSource="{Binding Items}"
                 ItemTemplate="{StaticResource TorrentRowTemplate}"
                 SelectionMode="Single"
                 SelectionChanged="OnTorrentSelected" />
         </RefreshView>
+
+        <!-- Desktop responsive card grid -->
+        <CollectionView
+            x:Name="DesktopGrid"
+            Grid.Row="1"
+            Margin="18,0,18,20"
+            IsVisible="{OnPlatform WinUI=True, Default=False}"
+            ItemsSource="{Binding Items}"
+            ItemTemplate="{StaticResource DesktopTorrentCardTemplate}"
+            SelectionMode="Single"
+            SelectionChanged="OnTorrentSelected">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout x:Name="DesktopGridLayout" Orientation="Vertical" Span="2" />
+            </CollectionView.ItemsLayout>
+        </CollectionView>
+
         <VerticalStackLayout
             Grid.Row="1"
             Padding="24,24"

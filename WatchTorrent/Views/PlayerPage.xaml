@@ -8,6 +8,7 @@
     x:Class="WatchTorrent.Views.PlayerPage"
     BackgroundColor="Black"
     SafeAreaEdges="None"
+    Shell.FlyoutBehavior="Disabled"
     Shell.NavBarIsVisible="false"
     Shell.TabBarIsVisible="false"
     x:DataType="vm:PlayerViewModel">
@@ -226,7 +227,7 @@
                             <GradientStop Color="#CC000000" Offset="1" />
                         </LinearGradientBrush>
                     </Grid.Background>
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
                         <Label Text="{Binding PositionText}" TextColor="White" FontSize="13" VerticalOptions="Center" />
                         <Grid Grid.Column="1">
                             <ProgressBar
@@ -249,8 +250,30 @@
                                 ValueChanged="OnSeekValueChanged" />
                         </Grid>
                         <Label Grid.Column="2" Text="{Binding DurationText}" TextColor="White" FontSize="13" VerticalOptions="Center" />
-                        <ImageButton
+                        <HorizontalStackLayout
                             Grid.Column="3"
+                            Spacing="4"
+                            VerticalOptions="Center"
+                            IsVisible="{OnPlatform WinUI=True, Default=False}">
+                            <ImageButton
+                                Source="{Binding VolumeIcon}"
+                                Style="{StaticResource PlayerIconButton}"
+                                WidthRequest="36"
+                                HeightRequest="36"
+                                Padding="8"
+                                Clicked="OnMuteClicked" />
+                            <Slider
+                                WidthRequest="90"
+                                Minimum="0"
+                                Maximum="1"
+                                Value="{Binding EffectiveVolume, Mode=TwoWay}"
+                                MinimumTrackColor="{StaticResource Accent}"
+                                MaximumTrackColor="#33FFFFFF"
+                                ThumbColor="White"
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <ImageButton
+                            Grid.Column="4"
                             Source="ic_next.png"
                             Style="{StaticResource PlayerIconButton}"
                             IsVisible="{Binding HasNext}"
@@ -264,6 +287,85 @@
                         TextColor="#B3FFFFFF"
                         FontSize="12"
                         IsVisible="{Binding HasStreamInfo}" />
+                </Grid>
+            </Grid>
+            <Grid
+                x:Name="PipOverlay"
+                IsVisible="False"
+                InputTransparent="true"
+                CascadeInputTransparent="false">
+                <Grid
+                    x:Name="PipControls"
+                    Opacity="0"
+                    InputTransparent="true"
+                    CascadeInputTransparent="true"
+                    RowDefinitions="Auto,*,Auto"
+                    Padding="8">
+                    <ImageButton
+                        HorizontalOptions="End"
+                        VerticalOptions="Start"
+                        Source="ic_fullscreen.png"
+                        Style="{StaticResource PlayerIconButton}"
+                        WidthRequest="36"
+                        HeightRequest="36"
+                        Padding="8"
+                        SemanticProperties.Description="{loc:Translate ExitPip}"
+                        ToolTipProperties.Text="{loc:Translate ExitPip}"
+                        Clicked="OnExitPipClicked" />
+                    <HorizontalStackLayout
+                        Grid.Row="1"
+                        Spacing="16"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center">
+                        <ImageButton
+                            Source="ic_rewind.png"
+                            Style="{StaticResource PlayerTransportButton}"
+                            WidthRequest="40"
+                            HeightRequest="40"
+                            CornerRadius="20"
+                            Padding="9"
+                            SemanticProperties.Description="{loc:Translate S004}"
+                            ToolTipProperties.Text="{loc:Translate S004}"
+                            Clicked="OnRewindClicked" />
+                        <ImageButton
+                            Source="{Binding PlayPauseIcon}"
+                            Style="{StaticResource PlayerTransportButton}"
+                            WidthRequest="50"
+                            HeightRequest="50"
+                            CornerRadius="25"
+                            Padding="12"
+                            SemanticProperties.Description="{loc:Translate S069}"
+                            ToolTipProperties.Text="{loc:Translate S069}"
+                            Clicked="OnPlayPauseClicked" />
+                        <ImageButton
+                            Source="ic_forward.png"
+                            Style="{StaticResource PlayerTransportButton}"
+                            WidthRequest="40"
+                            HeightRequest="40"
+                            CornerRadius="20"
+                            Padding="9"
+                            SemanticProperties.Description="{loc:Translate S003}"
+                            ToolTipProperties.Text="{loc:Translate S003}"
+                            Clicked="OnForwardClicked" />
+                    </HorizontalStackLayout>
+                    <ProgressBar
+                        Grid.Row="2"
+                        Progress="{Binding PlaybackFraction}"
+                        ProgressColor="{StaticResource Accent}"
+                        BackgroundColor="#4DFFFFFF"
+                        InputTransparent="true" />
+                    <Path
+                        Grid.Row="2"
+                        Data="M 11,3 L 3,11 M 11,7 L 7,11"
+                        Stroke="#CCFFFFFF"
+                        StrokeThickness="1.5"
+                        StrokeLineCap="Round"
+                        WidthRequest="12"
+                        HeightRequest="12"
+                        HorizontalOptions="End"
+                        VerticalOptions="End"
+                        Margin="0,0,0,8"
+                        InputTransparent="true" />
                 </Grid>
             </Grid>
             <VerticalStackLayout
@@ -295,9 +397,10 @@
                 Padding="16,6,6,6"
                 HorizontalOptions="Start"
                 VerticalOptions="End"
-                StrokeThickness="0"
+                StrokeThickness="1"
+                Stroke="#28FFFFFF"
                 StrokeShape="RoundRectangle 10"
-                BackgroundColor="#CC1B1D1F"
+                BackgroundColor="#CC16191D"
                 IsVisible="{Binding HasResumeNotice}">
                 <HorizontalStackLayout Spacing="12">
                     <Label Text="{Binding ResumeNotice}" TextColor="White" FontSize="13" VerticalOptions="Center" />
@@ -324,7 +427,7 @@
                         <TapGestureRecognizer Tapped="OnPlaylistBackdropTapped" />
                     </Grid.GestureRecognizers>
                 </Grid>
-                <Grid Grid.Column="1" WidthRequest="{OnIdiom Phone=300, Default=420}" RowDefinitions="Auto,*" BackgroundColor="#F21B1D1F" SafeAreaEdges="Container">
+                <Grid Grid.Column="1" WidthRequest="{OnIdiom Phone=300, Default=420}" RowDefinitions="Auto,*" BackgroundColor="#D815181C" SafeAreaEdges="Container">
                     <Grid Padding="20,12,8,8" ColumnDefinitions="*,Auto">
                         <Label
                             Text="{Binding PlaylistHeader}"

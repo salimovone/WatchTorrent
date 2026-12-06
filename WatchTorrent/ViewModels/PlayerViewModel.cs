@@ -21,6 +21,7 @@ namespace WatchTorrent.ViewModels
         private static readonly string[] AspectModes = { L.Get("Asl o'lcham"), L.Get("Ekranni to'ldirish"), L.Get("Cho'zish"), "16:9", "4:3" };
 
         private const string AspectModeKey = "player.aspect_mode";
+        private const string VolumeKey = "player.volume";
 
         // "Bosib turish" paytidagi tezlik (YouTube'dagi kabi).
         private const float HoldRate = 2f;
@@ -152,6 +153,8 @@ namespace WatchTorrent.ViewModels
         private bool _isProbingHdr;
         private bool _pauseWhenStarted;
         private float _rateWhenStarted = 1;
+        private double _volume = Math.Clamp(Preferences.Default.Get(VolumeKey, 1.0), 0.0, 1.0);
+        private bool _isMuted;
 
         private string _title = string.Empty;
         private string _statusText = L.Get("Tayyorlanmoqda…");
@@ -268,18 +271,102 @@ namespace WatchTorrent.ViewModels
 
         public string PlayPauseIcon => IsPlaying ? "ic_pause.png" : "ic_play.png";
 
+        public double Volume
+        {
+            get => _volume;
+            set
+            {
+                var clamped = Math.Clamp(value, 0, 1);
+                if (SetProperty(ref _volume, clamped))
+                {
+                    Preferences.Default.Set(VolumeKey, clamped);
+                    if (clamped > 0 && _isMuted)
+                    {
+                        _isMuted = false;
+                        OnPropertyChanged(nameof(IsMuted));
+                    }
+
+                    ApplyVolume();
+                    OnPropertyChanged(nameof(EffectiveVolume));
+                    OnPropertyChanged(nameof(VolumeIcon));
+                }
+            }
+        }
+
+        public bool IsMuted
+        {
+            get => _isMuted;
+            set
+            {
+                if (SetProperty(ref _isMuted, value))
+                {
+                    ApplyVolume();
+                    OnPropertyChanged(nameof(EffectiveVolume));
+                    OnPropertyChanged(nameof(VolumeIcon));
+                }
+            }
+        }
+
+        public double EffectiveVolume
+        {
+            get => IsMuted ? 0 : Volume;
+            set => Volume = value;
+        }
+
+        public string VolumeIcon => IsMuted || Volume <= 0 ? "ic_volume_off.png" : "ic_audio.png";
+
+        public void AdjustVolume(double delta)
+        {
+            if (IsMuted && delta > 0)
+            {
+                IsMuted = false;
+            }
+
+            Volume = Math.Clamp(Volume + delta, 0, 1);
+        }
+
+        public void ToggleMute() => IsMuted = !IsMuted;
+
+        private void ApplyVolume()
+        {
+            if (_audioOutput != null)
+            {
+                _audioOutput.Volume = (float)_volume;
+                _audioOutput.Muted = _isMuted;
+            }
+            else if (Player != null)
+            {
+                Player.Mute = _isMuted;
+                Player.Volume = (int)Math.Round(_volume * 100);
+            }
+        }
+
         public double PositionSeconds
         {
             get => _positionSeconds;
-            private set => SetProperty(ref _positionSeconds, value);
+            private set
+            {
+                if (SetProperty(ref _positionSeconds, value))
+                {
+                    OnPropertyChanged(nameof(PlaybackFraction));
+                }
+            }
         }
 
         /// <summary>Slider uchun: Maximum Minimum'dan katta bo'lishi shart, shuning uchun kamida 1.</summary>
         public double DurationSeconds
         {
             get => _durationSeconds;
-            private set => SetProperty(ref _durationSeconds, Math.Max(1, value));
+            private set
+            {
+                if (SetProperty(ref _durationSeconds, Math.Max(1, value)))
+                {
+                    OnPropertyChanged(nameof(PlaybackFraction));
+                }
+            }
         }
+
+        public double PlaybackFraction => DurationSeconds > 0 ? Math.Clamp(PositionSeconds / DurationSeconds, 0, 1) : 0;
 
         public string PositionText
         {
@@ -353,6 +440,8 @@ namespace WatchTorrent.ViewModels
 
         private string TorrentSubtitleKey => $"spu.{_item?.InfoHash}";
 
+        private string ExternalSubtitleKey => $"subfile.{_item?.InfoHash}.{_fileIndex}";
+
         public void ApplyQueryAttributes(IDictionary<string, object> query)
         {
             _magnet = query.TryGetValue("Magnet", out var magnet) ? magnet as string : null;
@@ -413,6 +502,7 @@ namespace WatchTorrent.ViewModels
             if (!OperatingSystem.IsAndroidVersionAtLeast(29)) return player;
 #endif
             _audioOutput = new PlayerAudioOutput(player, libVLC);
+            ApplyVolume();
             return player;
         }
 
@@ -770,25 +860,55 @@ namespace WatchTorrent.ViewModels
             }
 
             var tracks = Player.SpuDescription;
+            var current = Player.Spu;
+            var options = tracks
+                .Select(track => track.Id == -1 ? L.Instance["Off"] : track.Name)
+                .Append(L.Instance["ChooseSubtitleFile"])
+                .ToArray();
+            var selected = Array.FindIndex(tracks, track => track.Id == current);
+            var index = await ChooseAsync(L.Get("Subtitr"), options, selected);
 
-            if (tracks.Length == 0)
+            if (index < 0 || Player == null)
             {
-                await Shell.Current.DisplayAlertAsync(L.Get("Subtitr"), L.Get("Bu filmda subtitr topilmadi."), "OK");
-
                 return;
             }
 
-            var current = Player.Spu;
-            var names = tracks.Select(track => track.Id == -1 ? L.Instance["Off"] : track.Name);
-            var index = await ChooseAsync(L.Get("Subtitr"), names, Array.FindIndex(tracks, track => track.Id == current));
-
-            if (index >= 0 && Player != null)
+            if (index == tracks.Length)
             {
-                Player.SetSpu(tracks[index].Id);
-
-                _savedSubtitle = null;
-                SaveTrack(SubtitleKey, TorrentSubtitleKey, tracks[index].Id, tracks[index].Name);
+                await AddExternalSubtitleAsync();
+                return;
             }
+
+            Player.SetSpu(tracks[index].Id);
+
+            _savedSubtitle = null;
+            Preferences.Default.Remove(ExternalSubtitleKey);
+            SaveTrack(SubtitleKey, TorrentSubtitleKey, tracks[index].Id, tracks[index].Name);
+        }
+
+        private async Task AddExternalSubtitleAsync()
+        {
+            if (PickSubtitleFileAsync == null || Player == null)
+            {
+                return;
+            }
+
+            var path = await PickSubtitleFileAsync();
+            if (string.IsNullOrWhiteSpace(path) || Player == null || _isClosed)
+            {
+                return;
+            }
+
+            var uri = new Uri(path).AbsoluteUri;
+            if (!Player.AddSlave(MediaSlaveType.Subtitle, uri, select: true))
+            {
+                await Shell.Current.DisplayAlertAsync(L.Get("Subtitr"), L.Instance["SubtitleLoadFailed"], "OK");
+                return;
+            }
+
+            _savedSubtitle = null;
+            Preferences.Default.Set(ExternalSubtitleKey, path);
+            StatusMessageRequested?.Invoke(this, Path.GetFileName(path));
         }
 
         /// <summary>Ekran formatini ro'yxatdagi keyingisiga almashtiradi va uning nomini qaytaradi.</summary>
@@ -1163,6 +1283,7 @@ namespace WatchTorrent.ViewModels
             {
                 _audioOutput.Dispose();
                 _audioOutput = new PlayerAudioOutput(Player!, _libVLC!);
+                ApplyVolume();
             }
             if (_stream == null)
             {
@@ -1557,6 +1678,12 @@ namespace WatchTorrent.ViewModels
 
             try
             {
+                var customSubtitle = Preferences.Default.Get(ExternalSubtitleKey, string.Empty);
+                if (!string.IsNullOrWhiteSpace(customSubtitle) && File.Exists(customSubtitle))
+                {
+                    Player?.AddSlave(MediaSlaveType.Subtitle, new Uri(customSubtitle).AbsoluteUri, select: true);
+                }
+
                 while (!token.IsCancellationRequested && added.Count < subtitles.Count)
                 {
                     foreach (var subtitle in subtitles.Where(file => !added.Contains(file) && file.BitField.AllTrue && File.Exists(file.FullPath)))
@@ -1685,6 +1812,10 @@ namespace WatchTorrent.ViewModels
         }
 
         public Func<IReadOnlyList<string>, int, Task<int>>? SelectOptionAsync { get; set; }
+
+        public Func<Task<string?>>? PickSubtitleFileAsync { get; set; }
+
+        public event EventHandler<string>? StatusMessageRequested;
 
         private Task<int> ChooseAsync(string title, IEnumerable<string> options, int selected = -1)
         {

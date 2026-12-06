@@ -17,6 +17,14 @@
 *.nupkg
 packages/
 
+# Logs and Visual Studio / WiX (HeatWave) migration reports
+*.log
+*.binlog
+UpgradeLog*.htm
+UpgradeLog*.XML
+_UpgradeReport_Files/
+Backup*/
+
 # OS
 .DS_Store
 Thumbs.db

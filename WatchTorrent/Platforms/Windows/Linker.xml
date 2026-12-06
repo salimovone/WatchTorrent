@@ -1,0 +1,7 @@
+<linker>
+  <assembly fullname="LibVLCSharp" preserve="all" />
+  <assembly fullname="LibVLCSharp.MAUI" preserve="all" />
+  <assembly fullname="SharpDX" preserve="all" />
+  <assembly fullname="SharpDX.DXGI" preserve="all" />
+  <assembly fullname="SharpDX.Direct3D11" preserve="all" />
+</linker>

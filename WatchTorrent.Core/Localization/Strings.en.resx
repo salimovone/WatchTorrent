@@ -49,7 +49,7 @@
     <value>Cancel</value>
   </data>
   <data name="S015" xml:space="preserve">
-    <value>Create an offer on one phone and accept it on the other.</value>
+    <value>Create an offer on one device and accept it on the other.</value>
   </data>
   <data name="S016" xml:space="preserve">
     <value>Choose to watch together or download for later.</value>
@@ -160,7 +160,7 @@
     <value>Open file</value>
   </data>
   <data name="S052" xml:space="preserve">
-    <value>This video is downloaded on this phone.</value>
+    <value>This video is downloaded on this device.</value>
   </data>
   <data name="S053" xml:space="preserve">
     <value>Find a movie</value>
@@ -960,4 +960,9 @@ View download progress in Downloads.</value>
   <data name="StreamEndedEarly" xml:space="preserve">
     <value>The video stopped before the remaining pieces were downloaded.</value>
   </data>
+  <data name="ChooseSubtitleFile" xml:space="preserve"><value>Choose from file…</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="DesktopCloudflareHelp" xml:space="preserve"><value>Try another internet connection and check that your computer's date and time are correct.</value></data>
+  <data name="SubtitleLoadFailed" xml:space="preserve"><value>Could not load the subtitle file.</value></data>
+  <data name="ExitPip" xml:space="preserve"><value>Exit picture-in-picture</value></data>
 </root>

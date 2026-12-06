@@ -21,7 +21,7 @@ public partial class MovieChoicePage : ContentPage
             ? string.Join(" · ", new[] { video, info?.VideoSize }.Where(s => !string.IsNullOrEmpty(s))) : null);
         _ = LoadPosterAsync(movie);
         Details.Text = waiting ? L.Get("Sherigingizning javobi kutilmoqda…") :
-            local ? L.Get("Film bu telefonga yuklangan.") : L.Get("Birga ko‘rish yoki keyinroq yuklab olishni tanlang.");
+            local ? L.Get("Film bu qurilmaga yuklangan.") : L.Get("Birga ko‘rish yoki keyinroq yuklab olishni tanlang.");
         Waiting.IsRunning = Waiting.IsVisible = waiting;
         Watch.IsVisible = !waiting;
         Watch.Text = local ? L.Get("Ko‘rish") : L.Get("Stream qilib ko‘rish");

@@ -10,7 +10,7 @@ public partial class DirectConnectionTestPage : ContentPage
     private Phase phase;
     public DirectConnectionTestPage() { InitializeComponent(); Clear(); }
 
-    private void Clear(string message = "Bir telefonda offer yarating, ikkinchisida uni qabul qiling.")
+    private void Clear(string message = "Bir qurilmada offer yarating, ikkinchisida uni qabul qiling.")
     {
         var old = peer;
         peer = null;

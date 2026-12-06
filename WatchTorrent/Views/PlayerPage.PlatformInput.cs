@@ -106,6 +106,13 @@ public partial class PlayerPage
 #elif WINDOWS
     private Microsoft.UI.Xaml.UIElement? _touchView;
     private Microsoft.UI.Xaml.Input.Pointer? _surfacePointer;
+    private bool _pointerIsMouse;
+    private double _pressStartX;
+    private double _pressStartY;
+    private double _lastHoverX = double.NaN;
+    private double _lastHoverY = double.NaN;
+    private long _lastMouseClickAt;
+    private CancellationTokenSource? _mouseSingleClick;
 
     private void AttachTouch()
     {
@@ -117,11 +124,14 @@ public partial class PlayerPage
         view.PointerReleased += OnSurfacePointerReleased;
         view.PointerCanceled += OnSurfacePointerCancelled;
         view.PointerCaptureLost += OnSurfacePointerCancelled;
+        view.PointerWheelChanged += OnSurfacePointerWheelChanged;
     }
 
     private void DetachTouch()
     {
         CancelSurfaceInput();
+        _mouseSingleClick?.Cancel();
+        _lastMouseClickAt = 0;
         if (_touchView is { } view)
         {
             view.PointerPressed -= OnSurfacePointerPressed;
@@ -129,18 +139,34 @@ public partial class PlayerPage
             view.PointerReleased -= OnSurfacePointerReleased;
             view.PointerCanceled -= OnSurfacePointerCancelled;
             view.PointerCaptureLost -= OnSurfacePointerCancelled;
+            view.PointerWheelChanged -= OnSurfacePointerWheelChanged;
             if (_surfacePointer != null) view.ReleasePointerCapture(_surfacePointer);
         }
         _surfacePointer = null;
+        _pointerIsMouse = false;
         _touchView = null;
     }
 
     private void OnSurfacePointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
     {
+        EnsureKeyboardFocus(force: true);
         var point = e.GetCurrentPoint(_touchView);
         if (!point.Properties.IsLeftButtonPressed) return;
+        if (Services.PictureInPicture.IsActive && e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+        {
+            var hit = GetPipResizeHitTest(point.Position.X, point.Position.Y, TouchLayer.Width, TouchLayer.Height);
+            if (hit != 0)
+            {
+                e.Handled = true;
+                Services.PictureInPicture.BeginDragResize(hit);
+                return;
+            }
+        }
         if (_surfacePointer != null) { EndTouch(null); return; }
         _surfacePointer = e.Pointer;
+        _pointerIsMouse = e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse;
+        _pressStartX = point.Position.X;
+        _pressStartY = point.Position.Y;
         if (_touchView?.CapturePointer(e.Pointer) != true) { _surfacePointer = null; return; }
         BeginTouch(point.Position.X, point.Position.Y);
         e.Handled = true;
@@ -148,17 +174,79 @@ public partial class PlayerPage
 
     private void OnSurfacePointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
     {
-        if (_surfacePointer?.PointerId != e.Pointer.PointerId) return;
         var point = e.GetCurrentPoint(_touchView).Position;
-        OnTouchMove(point.X, point.Y, TouchLayer.Width, TouchLayer.Height);
+        if (_surfacePointer == null)
+        {
+            if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse
+                && !_isShutDown
+                && !PlaylistOverlay.IsVisible
+                && !_menuOpen
+                && (double.IsNaN(_lastHoverX) || Math.Abs(point.X - _lastHoverX) > 2 || Math.Abs(point.Y - _lastHoverY) > 2))
+            {
+                _lastHoverX = point.X;
+                _lastHoverY = point.Y;
+                ShowControls();
+            }
+            return;
+        }
+
+        if (_surfacePointer.PointerId != e.Pointer.PointerId) return;
+        if (_pointerIsMouse)
+        {
+            if (Services.PictureInPicture.IsActive
+                && (Math.Abs(point.X - _pressStartX) > 5 || Math.Abs(point.Y - _pressStartY) > 5))
+            {
+                CancelSurfaceInput();
+                _surfacePointer = null;
+                _pointerIsMouse = false;
+                _touchView?.ReleasePointerCapture(e.Pointer);
+                Services.PictureInPicture.BeginDragMove();
+                e.Handled = true;
+                return;
+            }
+        }
+        else
+        {
+            OnTouchMove(point.X, point.Y, TouchLayer.Width, TouchLayer.Height);
+        }
         e.Handled = true;
+    }
+
+    private static int GetPipResizeHitTest(double x, double y, double width, double height)
+    {
+        if (width <= 0 || height <= 0) return 0;
+        const double edge = 10;
+        var left = x <= edge;
+        var right = x >= width - edge;
+        var top = y <= edge;
+        var bottom = y >= height - edge;
+        if (top && left) return Services.PictureInPicture.HitTopLeft;
+        if (top && right) return Services.PictureInPicture.HitTopRight;
+        if (bottom && left) return Services.PictureInPicture.HitBottomLeft;
+        if (bottom && right) return Services.PictureInPicture.HitBottomRight;
+        if (left) return Services.PictureInPicture.HitLeft;
+        if (right) return Services.PictureInPicture.HitRight;
+        if (top) return Services.PictureInPicture.HitTop;
+        if (bottom) return Services.PictureInPicture.HitBottom;
+        return 0;
     }
 
     private void OnSurfacePointerReleased(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
     {
         if (_surfacePointer?.PointerId != e.Pointer.PointerId) return;
-        EndTouch(e.GetCurrentPoint(_touchView).Position.X);
+        var pos = e.GetCurrentPoint(_touchView).Position;
+        if (_pointerIsMouse)
+        {
+            var wasTap = _touchMode == TouchMode.Pending;
+            EndTouch(null);
+            if (wasTap) HandleMouseClick();
+        }
+        else
+        {
+            EndTouch(pos.X);
+        }
         _surfacePointer = null;
+        _pointerIsMouse = false;
         _touchView?.ReleasePointerCapture(e.Pointer);
         e.Handled = true;
     }
@@ -168,7 +256,52 @@ public partial class PlayerPage
         if (_surfacePointer?.PointerId != e.Pointer.PointerId) return;
         EndTouch(null);
         _surfacePointer = null;
+        _pointerIsMouse = false;
         _touchView?.ReleasePointerCapture(e.Pointer);
+    }
+
+    private void OnSurfacePointerWheelChanged(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (_isShutDown || PlaylistOverlay.IsVisible || _menuOpen) return;
+        var delta = e.GetCurrentPoint(_touchView).Properties.MouseWheelDelta;
+        if (delta == 0) return;
+        _viewModel.AdjustVolume(delta > 0 ? 0.05 : -0.05);
+        ShowVolumeIndicator();
+        e.Handled = true;
+    }
+
+    private async void HandleMouseClick()
+    {
+        if (_isShutDown) return;
+        var now = Environment.TickCount64;
+        if (now - _lastMouseClickAt < DoubleTapMs)
+        {
+            _mouseSingleClick?.Cancel();
+            _lastMouseClickAt = 0;
+            if (Services.PictureInPicture.IsActive)
+            {
+                Services.PictureInPicture.Exit();
+            }
+            else
+            {
+                Services.PlayerWindow.ToggleFullScreen();
+            }
+            return;
+        }
+
+        _lastMouseClickAt = now;
+        _mouseSingleClick?.Cancel();
+        var click = _mouseSingleClick = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(DoubleTapMs, click.Token);
+            if (_isShutDown) return;
+            _viewModel.TogglePlay();
+            ShowControls();
+        }
+        catch (TaskCanceledException)
+        {
+        }
     }
 #else
     private void AttachTouch() { }

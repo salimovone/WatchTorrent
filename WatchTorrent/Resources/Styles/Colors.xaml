@@ -39,6 +39,19 @@
     <Color x:Key="Seed">#50E99A</Color>
     <Color x:Key="Leech">#FF8D82</Color>
 
+    <!-- Windows Desktop Acrylic / shisha qatlamlari -->
+    <Color x:Key="WinBg">#8A111213</Color>
+    <Color x:Key="WinSidebar">#B215181C</Color>
+    <Color x:Key="WinSurface">#7A1D2024</Color>
+    <Color x:Key="WinSurfaceHover">#9E25292F</Color>
+    <Color x:Key="WinGlassButton">#22FFFFFF</Color>
+    <Color x:Key="WinGlassButtonHover">#34FFFFFF</Color>
+    <Color x:Key="WinGlassButtonPressed">#16FFFFFF</Color>
+    <Color x:Key="WinGlassPill">#1CFFFFFF</Color>
+    <Color x:Key="WinGlassStroke">#28FFFFFF</Color>
+    <Color x:Key="WinGlassStrokeHover">#4DFFFFFF</Color>
+    <Color x:Key="WinOverlay">#D416191D</Color>
+
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}"/>
     <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Secondary}"/>
     <SolidColorBrush x:Key="TertiaryBrush" Color="{StaticResource Tertiary}"/>

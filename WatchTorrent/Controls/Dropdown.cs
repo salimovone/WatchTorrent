@@ -37,11 +37,19 @@ public sealed class Dropdown : ContentView
         Grid.SetColumn(trailingImage, 1);
         grid.Children.Add(trailingImage);
         var field = new Border { Content = grid, Padding = new Thickness(14, 10), StrokeThickness = 1, StrokeShape = new RoundRectangle { CornerRadius = 10 } };
-        field.SetDynamicResource(Border.BackgroundColorProperty, "Surface");
-        field.Stroke = new SolidColorBrush((Color)Application.Current!.Resources["StrokeColor"]);
+        field.SetDynamicResource(Border.BackgroundColorProperty, OperatingSystem.IsWindows() ? "WinSurface" : "Surface");
+        field.Stroke = new SolidColorBrush((Color)Application.Current!.Resources[OperatingSystem.IsWindows() ? "WinGlassStroke" : "StrokeColor"]);
         label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
         // Transparent button supplies keyboard activation and a native accessibility role.
         var hit = new Button { BackgroundColor = Colors.Transparent, Text = "", BorderWidth = 0, Padding = 0, MinimumHeightRequest = 48 };
+        var normalState = new VisualState { Name = "Normal" };
+        normalState.Setters.Add(new Setter { Property = VisualElement.BackgroundColorProperty, Value = Colors.Transparent });
+        var hoverState = new VisualState { Name = "PointerOver" };
+        hoverState.Setters.Add(new Setter { Property = VisualElement.BackgroundColorProperty, Value = Color.FromArgb("#14FFFFFF") });
+        var states = new VisualStateGroup { Name = "CommonStates" };
+        states.States.Add(normalState);
+        states.States.Add(hoverState);
+        VisualStateManager.SetVisualStateGroups(hit, [states]);
         hit.Clicked += async (_, _) =>
         {
             if (open || ItemsSource == null || ItemsSource.Count == 0) return;

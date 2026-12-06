@@ -31,13 +31,13 @@
                 <Label Text="{loc:Translate S188}" FontFamily="OpenSansSemibold" FontSize="14" />
                 <Label
                     Style="{StaticResource Muted}"
-                    Text="{loc:Translate S022}" />
+                    Text="{OnPlatform Android={loc:Translate S022}, Default={loc:Translate DesktopCloudflareHelp}}" />
                 <Button
                     Margin="0,6,0,0"
                     Text="{loc:Translate S229}"
                     Style="{StaticResource SmallButton}"
                     HorizontalOptions="Start"
-                    IsVisible="True"
+                    IsVisible="{OnPlatform Android=True, Default=False}"
                     Clicked="OnWebViewStoreClicked" />
                 <Label x:Name="EngineLabel" Style="{StaticResource Muted}" IsVisible="False" />
                 <FlexLayout Wrap="Wrap" JustifyContent="End">

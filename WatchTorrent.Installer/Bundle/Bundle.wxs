@@ -4,12 +4,16 @@
           Version="$(var.WatchTorrentVersion)"
           UpgradeCode="666B1768-BFB2-4F60-A72F-A34DC0EAB23C"
           IconSourceFile="$(var.WatchTorrentIconDir)\watchtorrent.ico">
+    <Variable Name="CreateDesktopShortcut" Type="numeric" Value="1" bal:Overridable="yes" />
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl=""
+          ThemeFile="WatchTorrentTheme.xml" LocalizationFile="WatchTorrentTheme.wxl"
           LogoFile="$(var.WatchTorrentIconDir)\appicon.png" SuppressOptionsUI="yes" />
     </BootstrapperApplication>
     <Chain>
-      <MsiPackage SourceFile="$(var.WatchTorrentMsi.TargetPath)" Compressed="yes" />
+      <MsiPackage SourceFile="$(var.WatchTorrentMsi.TargetPath)" Compressed="yes">
+        <MsiProperty Name="CREATEDESKTOPSHORTCUT" Value="[CreateDesktopShortcut]" />
+      </MsiPackage>
     </Chain>
   </Bundle>
 </Wix>

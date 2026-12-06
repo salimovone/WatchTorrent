@@ -84,4 +84,76 @@
             <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="13" VerticalOptions="Center" />
         </Border>
     </DataTemplate>
+    <DataTemplate x:Key="DesktopTorrentCardTemplate" x:DataType="vm:TorrentRow">
+        <Grid Padding="6">
+            <Border
+                Padding="14"
+                BackgroundColor="{OnPlatform WinUI={StaticResource WinSurface}, Default={StaticResource Surface}}"
+                Stroke="{OnPlatform WinUI={StaticResource WinGlassStroke}, Default={StaticResource StrokeColor}}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 12">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WinSurfaceHover}, Default={StaticResource Surface2}}" />
+                                <Setter Property="Stroke" Value="{OnPlatform WinUI={StaticResource WinGlassStrokeHover}, Default='#505559'}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Selected">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{StaticResource AccentSoft}" />
+                                <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Grid ColumnDefinitions="78,*" ColumnSpacing="14">
+                    <Border
+                        WidthRequest="78"
+                        HeightRequest="114"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 8"
+                        BackgroundColor="{StaticResource Surface2}"
+                        VerticalOptions="Start">
+                        <Grid>
+                            <Image Source="ic_film.png" WidthRequest="24" HeightRequest="24" Opacity="0.3" />
+                            <controls:PosterImage Title="{Binding PosterTitle}" PosterWidth="300" WidthRequest="78" HeightRequest="114" Aspect="AspectFill" />
+                        </Grid>
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                        <Label
+                            Text="{Binding Title}"
+                            ToolTipProperties.Text="{Binding FullName}"
+                            FontFamily="OpenSansSemibold"
+                            FontSize="15"
+                            MaxLines="2"
+                            LineBreakMode="TailTruncation" />
+                        <Label
+                            Text="{Binding Release}"
+                            FontSize="12"
+                            TextColor="{StaticResource TextMuted}"
+                            MaxLines="1"
+                            LineBreakMode="TailTruncation" />
+                        <HorizontalStackLayout Spacing="8" Margin="0,4,0,0">
+                            <Border Style="{StaticResource Pill}">
+                                <Label Text="{Binding Item.Size}" Style="{StaticResource PillText}" />
+                            </Border>
+                            <Border Style="{StaticResource Pill}">
+                                <Label FontSize="12" TextColor="{StaticResource Seed}">
+                                    <Label.Text>
+                                        <MultiBinding StringFormat="{}{0:N0} {1}">
+                                            <Binding Path="Item.AmountSeeders" />
+                                            <loc:Translate Key="SeederUnit" />
+                                        </MultiBinding>
+                                    </Label.Text>
+                                </Label>
+                            </Border>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+        </Grid>
+    </DataTemplate>
 </ResourceDictionary>

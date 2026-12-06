@@ -8,8 +8,9 @@
     Title="WatchTorrent"
     Shell.FlyoutBehavior="Disabled">
 
-    <TabBar>
+    <TabBar x:Name="MainTabs">
         <ShellContent
+            x:Name="DiscoverTab"
             Title="{loc:Translate S077}"
             Icon="tab_home.png"
             Route="discover"
@@ -22,12 +23,14 @@
         </Tab>
 
         <ShellContent
+            x:Name="DownloadsTab"
             Title="{loc:Translate S247}"
             Icon="tab_downloads.png"
             Route="downloads"
             ContentTemplate="{DataTemplate views:DownloadsPage}" />
 
         <ShellContent
+            x:Name="SettingsTab"
             Title="{loc:Translate S163}"
             Icon="tab_settings.png"
             Route="settings"

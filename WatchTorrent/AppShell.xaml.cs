@@ -16,8 +16,10 @@ namespace WatchTorrent
 
         internal void ShowConnection(bool connected)
         {
-            VoiceTab.Title = connected ? L.Get("Ulangan") : L.Get("Ulanish");
-            ConnectionTab.Title = VoiceTab.Title;
+            var title = connected ? L.Get("Ulangan") : L.Get("Ulanish");
+            VoiceTab.Title = title;
+            ConnectionTab.Title = title;
+            if (VoiceTab.Parent is FlyoutItem flyout) flyout.Title = title;
         }
 
         private readonly DownloadService downloads;
@@ -160,6 +162,9 @@ namespace WatchTorrent
         {
             this.downloads = downloads;
             InitializeComponent();
+#if WINDOWS
+            ConfigureDesktopNavigation();
+#endif
             WatchTorrent.Core.Localization.AppText.Register(this);
             Call.MovieReceived += OnMovieReceived;
             Call.ControlReceived += OnControl;
@@ -178,5 +183,70 @@ namespace WatchTorrent
             Routing.RegisterRoute(nameof(DirectConnectionTestPage), typeof(DirectConnectionTestPage));
             Routing.RegisterRoute(nameof(SearchPage), typeof(SearchPage));
         }
+
+#if WINDOWS
+        private void ConfigureDesktopNavigation()
+        {
+            FlyoutBehavior = FlyoutBehavior.Locked;
+            FlyoutWidth = 220;
+            FlyoutBackgroundColor = (Color)Application.Current!.Resources["WinSidebar"];
+            FlyoutHeader = new VerticalStackLayout
+            {
+                Padding = new Thickness(20, 20, 20, 14),
+                Spacing = 12,
+                Children =
+                {
+                    new HorizontalStackLayout
+                    {
+                        Spacing = 10,
+                        Children =
+                        {
+                            new Image
+                            {
+                                Source = "appicon.png",
+                                WidthRequest = 24,
+                                HeightRequest = 24,
+                                VerticalOptions = LayoutOptions.Center
+                            },
+                            new Label
+                            {
+                                Text = "WatchTorrent",
+                                FontFamily = "OpenSansSemibold",
+                                FontSize = 18,
+                                VerticalOptions = LayoutOptions.Center
+                            }
+                        }
+                    },
+                    new BoxView { HeightRequest = 1, BackgroundColor = (Color)Application.Current!.Resources["WinGlassStroke"] }
+                }
+            };
+
+            var searchTab = new ShellContent
+            {
+                Icon = "tab_search.png",
+                Route = "search",
+                ContentTemplate = new DataTemplate(typeof(SearchPage))
+            };
+            searchTab.SetBinding(ShellContent.TitleProperty, new Binding("[S142]", source: WatchTorrent.Core.Localization.AppText.Instance));
+
+            var entries = new BaseShellItem[] { DiscoverTab, searchTab, VoiceTab, DownloadsTab, SettingsTab };
+            MainTabs.Items.Clear();
+            Items.Clear();
+
+            foreach (var entry in entries)
+            {
+                var item = new FlyoutItem
+                {
+                    FlyoutDisplayOptions = FlyoutDisplayOptions.AsSingleItem,
+                    Route = entry.Route,
+                    Icon = entry.Icon
+                };
+                item.SetBinding(BaseShellItem.TitleProperty, new Binding(nameof(BaseShellItem.Title), source: entry));
+                if (entry is ShellSection section) item.Items.Add(section);
+                else if (entry is ShellContent content) item.Items.Add(content);
+                Items.Add(item);
+            }
+        }
+#endif
     }
 }

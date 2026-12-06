@@ -30,8 +30,8 @@
 		<ApplicationId Condition="$(TargetFramework.Contains('-ios'))">uz.salimovone.watchtorrent</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
-		<ApplicationVersion>2</ApplicationVersion>
+		<ApplicationDisplayVersion>1.2.1</ApplicationDisplayVersion>
+		<ApplicationVersion>4</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -69,7 +69,7 @@
 		<MauiFont Include="Resources\Fonts\*" />
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
-		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\AboutAssets.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -96,7 +96,26 @@
 	<PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
 		<VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
 		<VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<SatelliteResourceLanguages>en;en-US;en-us;uz;uz-Latn-UZ</SatelliteResourceLanguages>
+		<DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+		<DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
 	</PropertyGroup>
+	<ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+		<TrimmerRootDescriptor Include="Platforms\Windows\Linker.xml" />
+		<VlcWindowsX64ExcludeFiles Include="libvlc.lib;libvlccore.lib;lua\http\**;lua\sd\**;lua\extensions\**;plugins\access_output\**;plugins\stream_out\**;plugins\visualization\**;plugins\video_splitter\**;plugins\access\libbluray*.jar;plugins\access\libdcp_plugin.dll" />
+	</ItemGroup>
+
+	<Target Name="PruneWindowsPublishedPayload" AfterTargets="ComputeFilesToPublish" Condition="$(TargetFramework.Contains('-windows'))">
+		<ItemGroup>
+			<_PruneCandidate Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.winmd' Or '%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+			<_PruneCandidate Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)', '^(AboutAssets\.txt|WindowsAppRuntime\.png|RestartAgent\.exe|DeploymentAgent\.exe|createdump\.exe|EventLog-Instrumentation\.man|onnxruntime.*\.dll|Microsoft\.ML\.OnnxRuntime\.dll|DirectML\.dll|Microsoft\.UI\.Designer\.dll|Microsoft\.Windows\.AI\..*\.dll|Microsoft\.Windows\.Widgets.*\.dll|Microsoft\.Windows\.Workloads.*\.dll|workloads.*\.json|Microsoft\.Security\.Authentication\.OAuth\.Projection\.dll|Microsoft\.Windows\.AppNotifications.*\.dll|Microsoft\.Windows\.BadgeNotifications.*\.dll|Microsoft\.Windows\.PushNotifications.*\.dll|Microsoft\.Windows\.Media\.Capture\.Projection\.dll|Microsoft\.Windows\.Management\.Deployment\.Projection\.dll|Microsoft\.WindowsAppRuntime\.Insights\.Resource\.dll|PushNotificationsLongRunningTask\.ProxyStub\.dll|SessionHandleIPCProxyStub\.dll|WindowsAppRuntime\.DeploymentExtensions\.OneCore\.dll|WindowsAppSdk\.AppxDeploymentExtensions\.Desktop.*\.dll|Microsoft\.DiaSymReader\.Native\.amd64\.dll|mscordaccore.*\.dll|mscordbi\.dll|(appiconLargeTile|appiconSmallTile|appiconMedTile|appiconMediumTile|appiconWideTile|appiconStoreLogo|appiconBadgeLogo|splashSplashScreen)\.scale-\d+\.png)$', System.Text.RegularExpressions.RegexOptions.IgnoreCase))" />
+			<_PruneCandidate Include="@(ResolvedFileToPublish)" Condition="$([System.String]::new('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('NpuDetect/', System.StringComparison.OrdinalIgnoreCase))" />
+			<_PruneCandidate Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.mui' And !$([System.Text.RegularExpressions.Regex]::IsMatch($([System.String]::new('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/')), '^(en|en-us|uz|uz-latn-uz)/', System.Text.RegularExpressions.RegexOptions.IgnoreCase))" />
+			<ResolvedFileToPublish Remove="@(_PruneCandidate)" />
+		</ItemGroup>
+	</Target>
 
 	<ItemGroup>
 	  <ProjectReference Include="..\TorrentReader\TorrentReader.csproj" />

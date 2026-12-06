@@ -7,6 +7,13 @@ namespace WatchTorrent.Views
     {
         public const string Downloads = "//downloads";
 
+        public static Task OpenSearchAsync() =>
+#if WINDOWS
+            Shell.Current.GoToAsync("//search");
+#else
+            Shell.Current.GoToAsync(nameof(SearchPage));
+#endif
+
         public static Task OpenDownloadAsync(DownloadItem item) =>
             Shell.Current.GoToAsync(nameof(TorrentDetailPage), new ShellNavigationQueryParameters { ["Download"] = item });
 
