@@ -36,7 +36,12 @@ internal sealed class DesktopCloudflareSolver(Func<MainWindow?> getMainWindow)
             }
 
             CloudflareClearance? clearance;
-            if (OperatingSystem.IsLinux())
+            if (OperatingSystem.IsWindows())
+            {
+                var (handled, result) = await TrySolveWithWindowsWebViewAsync(url).ConfigureAwait(false);
+                clearance = handled ? result : await PromptFallbackAsync(url).ConfigureAwait(false);
+            }
+            else if (OperatingSystem.IsLinux())
             {
                 var (handled, result) = await TrySolveWithWebKitAsync(url).ConfigureAwait(false);
                 clearance = handled ? result : await PromptFallbackAsync(url).ConfigureAwait(false);
@@ -114,6 +119,29 @@ internal sealed class DesktopCloudflareSolver(Func<MainWindow?> getMainWindow)
         {
             return (false, null);
         }
+    }
+
+    private Task<(bool Handled, CloudflareClearance? Clearance)> TrySolveWithWindowsWebViewAsync(Uri url)
+    {
+#if WT_WEBVIEW2
+        var tcs = new TaskCompletionSource<(bool, CloudflareClearance?)>();
+        Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                var owner = getMainWindow();
+                if (owner == null) { tcs.TrySetResult((false, null)); return; }
+                tcs.TrySetResult(await WindowsWebView2CloudflareWindow.TrySolveAsync(owner, url));
+            }
+            catch
+            {
+                tcs.TrySetResult((false, null));
+            }
+        });
+        return tcs.Task;
+#else
+        return Task.FromResult<(bool, CloudflareClearance?)>((false, null));
+#endif
     }
 
     private Task<CloudflareClearance?> PromptFallbackAsync(Uri url)

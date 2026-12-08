@@ -3,7 +3,7 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <!-- WiX v7 requires accepting the OSMF EULA: https://wixtoolset.org/osmf/ -->
     <AcceptEula>wix7</AcceptEula>
-    <WatchTorrentVersion Condition="'$(WatchTorrentVersion)' == ''">1.3.3</WatchTorrentVersion>
+    <WatchTorrentVersion Condition="'$(WatchTorrentVersion)' == ''">1.3.4</WatchTorrentVersion>
     <WatchTorrentPublishDir Condition="'$(WatchTorrentPublishDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\windows-installer\payload</WatchTorrentPublishDir>
     <WatchTorrentIconDir>$(MSBuildThisFileDirectory)..\WatchTorrent\Resources\AppIcon</WatchTorrentIconDir>
     <DefineConstants>$(DefineConstants);WatchTorrentVersion=$(WatchTorrentVersion);WatchTorrentPublishDir=$(WatchTorrentPublishDir);WatchTorrentIconDir=$(WatchTorrentIconDir)</DefineConstants>
