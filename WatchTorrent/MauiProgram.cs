@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
 using TorrentReader;
+using WatchTorrent.Platform;
 using WatchTorrent.Services;
 using WatchTorrent.ViewModels;
 using WatchTorrent.Views;
@@ -12,6 +13,7 @@ namespace WatchTorrent
     {
         public static MauiApp CreateMauiApp()
         {
+            AppHost.Current = new MauiAppHost();
             Localization.AppLanguage.Initialize();
 #if ANDROID
             Microsoft.Maui.Handlers.PickerHandler.Mapper.AppendToMapping("WatchTorrentInput", (handler, _) =>

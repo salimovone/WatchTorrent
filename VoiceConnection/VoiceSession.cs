@@ -23,7 +23,7 @@ public sealed partial class VoiceSession : IDisposable, IAsyncDisposable
     {
         if (key.Length != 256) throw new ArgumentException("VoiceConnection call key must contain 256 bytes.", nameof(key));
 #if !ANDROID
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("VoiceConnection supports Android and Windows.");
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("VoiceConnection supports Android, Windows, and Linux.");
 #endif
         if (Native.AbiVersion() != 2) throw new InvalidOperationException("VoiceConnection native ABI mismatch.");
         var relay = VoiceRelay.Default();

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Android', 'Windows', 'Both')][string] $Target = 'Both',
+    [ValidateSet('Android', 'Windows', 'Linux', 'LinuxArm64', 'Both')][string] $Target = 'Both',
     [string] $CMakePath = 'cmake'
 )
 $ErrorActionPreference = 'Stop'
@@ -44,4 +44,24 @@ if ($Target -in @('Windows', 'Both')) {
     New-Item -ItemType Directory -Force $destination | Out-Null
     Copy-Item -Path (Join-Path $buildRoot 'Release/*.dll') -Destination $destination
     Write-Host 'VoiceConnection Windows native DLLs built and staged.'
+}
+if ($Target -in @('Linux', 'LinuxArm64')) {
+    $spec = if ($Target -eq 'LinuxArm64') { $lock.linuxArm64 } else { $lock.linux }
+    $rid = if ($Target -eq 'LinuxArm64') { 'linux-arm64' } else { 'linux-x64' }
+    $archive = Get-VerifiedVoicePackage $spec.url $spec.sha256 "ntgcalls-3.0.7-$rid.zip"
+    $packageRoot = Join-Path $cacheRoot "$rid-3.0.7"
+    Expand-Archive -LiteralPath $archive -DestinationPath $packageRoot -Force
+    $buildRoot = Join-Path $cacheRoot "$rid-build"
+    $cmakeArgs = @('-S', (Join-Path $repoRoot 'native/voice'), '-B', $buildRoot, '-DCMAKE_BUILD_TYPE=Release', "-DVOICE_NATIVE_PACKAGE=$packageRoot")
+    if ($Target -eq 'LinuxArm64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {
+        $cmakeArgs += @('-DCMAKE_SYSTEM_NAME=Linux', '-DCMAKE_SYSTEM_PROCESSOR=aarch64', '-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc', '-DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++')
+    }
+    & $CMakePath @cmakeArgs
+    if ($LASTEXITCODE -ne 0) { throw 'VoiceConnection Linux CMake configure failed.' }
+    & $CMakePath --build $buildRoot --parallel
+    if ($LASTEXITCODE -ne 0) { throw 'VoiceConnection Linux native build failed.' }
+    $destination = Join-Path $artifactRoot $rid
+    New-Item -ItemType Directory -Force $destination | Out-Null
+    Copy-Item -Path (Join-Path $buildRoot '*.so*') -Destination $destination
+    Write-Host "VoiceConnection Linux ($rid) native libraries built and staged."
 }

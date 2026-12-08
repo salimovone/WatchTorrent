@@ -1,17 +1,27 @@
 <Project>
   <PropertyGroup>
     <VoiceNativeRoot Condition="'$(VoiceNativeRoot)' == ''">$(MSBuildThisFileDirectory)../artifacts/voice</VoiceNativeRoot>
+    <_VoiceIsLinux Condition="$(RuntimeIdentifier.StartsWith('linux')) Or ($(TargetFramework) == 'net10.0' And '$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('linux')))">true</_VoiceIsLinux>
+    <_VoiceIsWindows Condition="'$(_VoiceIsLinux)' != 'true' And ($(TargetFramework.Contains('-windows')) Or ($(TargetFramework) == 'net10.0' And ($(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('windows'))))))">true</_VoiceIsWindows>
+    <_VoiceRid>$(RuntimeIdentifier)</_VoiceRid>
+    <_VoiceRid Condition="'$(_VoiceRid)' == '' And '$(_VoiceIsWindows)' == 'true'">win-x64</_VoiceRid>
+    <_VoiceRid Condition="'$(_VoiceRid)' == '' And '$(_VoiceIsLinux)' == 'true'">linux-x64</_VoiceRid>
   </PropertyGroup>
-  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
-    <Content Include="$(VoiceNativeRoot)/win-x64/*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  <ItemGroup Condition="'$(_VoiceIsWindows)' == 'true' And Exists('$(VoiceNativeRoot)/$(_VoiceRid)')">
+    <Content Include="$(VoiceNativeRoot)/$(_VoiceRid)/*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(VoiceNativeRoot)/licenses/*" Link="licenses/voice/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_VoiceIsLinux)' == 'true' And Exists('$(VoiceNativeRoot)/$(_VoiceRid)')">
+    <Content Include="$(VoiceNativeRoot)/$(_VoiceRid)/*.so*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(VoiceNativeRoot)/licenses/*" Link="licenses/voice/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
     <MauiAsset Include="$(VoiceNativeRoot)/licenses/*" LogicalName="licenses/voice/%(Filename)%(Extension)" />
   </ItemGroup>
-  <Target Name="VerifyVoiceConnectionNative" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != ''">
-    <Error Condition="$(TargetFramework.Contains('-windows')) And !Exists('$(VoiceNativeRoot)/win-x64/voiceconnection_native.dll')" Text="Missing VoiceConnection native DLL. Run scripts/build-voice.ps1 -Target Windows." />
-    <Error Condition="$(TargetFramework.Contains('-windows')) And !Exists('$(VoiceNativeRoot)/win-x64/ntgcalls.dll')" Text="Missing VoiceConnection NTgCalls dependency. Run scripts/build-voice.ps1 -Target Windows." />
+  <Target Name="VerifyVoiceConnectionNative" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != '' And '$(AllowMissingNative)' != 'true'">
+    <Error Condition="'$(_VoiceIsWindows)' == 'true' And !Exists('$(VoiceNativeRoot)/$(_VoiceRid)/voiceconnection_native.dll')" Text="Missing VoiceConnection native DLL. Run scripts/build-voice.ps1 -Target Windows." />
+    <Error Condition="'$(_VoiceIsWindows)' == 'true' And !Exists('$(VoiceNativeRoot)/$(_VoiceRid)/ntgcalls.dll')" Text="Missing VoiceConnection NTgCalls dependency. Run scripts/build-voice.ps1 -Target Windows." />
+    <Error Condition="'$(_VoiceIsLinux)' == 'true' And !Exists('$(VoiceNativeRoot)/$(_VoiceRid)/libvoiceconnection_native.so')" Text="Missing VoiceConnection Linux native library. Run scripts/build-voice.ps1 -Target Linux (or scripts/build-linux.sh)." />
     <Error Condition="$(TargetFramework.Contains('-android')) And !Exists('$(VoiceNativeRoot)/ntgcalls-3.0.7.aar')" Text="Missing VoiceConnection Android AAR. Run scripts/build-voice.ps1 -Target Android." />
     <Error Condition="$(TargetFramework.Contains('-ios'))" Text="VoiceConnection native iOS support is not implemented; the old voice backend has been removed." />
   </Target>

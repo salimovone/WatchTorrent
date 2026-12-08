@@ -1,14 +1,21 @@
 <Project>
   <PropertyGroup>
     <LibtorrentNativeRoot Condition="'$(LibtorrentNativeRoot)' == ''">$(MSBuildThisFileDirectory)artifacts</LibtorrentNativeRoot>
+    <_IsLinuxTarget Condition="$(RuntimeIdentifier.StartsWith('linux')) Or ($(TargetFramework) == 'net10.0' And '$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('linux')))">true</_IsLinuxTarget>
+    <_IsWindowsDesktopTarget Condition="'$(_IsLinuxTarget)' != 'true' And ($(TargetFramework.Contains('-windows')) Or ($(TargetFramework) == 'net10.0' And ($(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('windows'))))))">true</_IsWindowsDesktopTarget>
     <_LibtorrentRid>$(RuntimeIdentifier)</_LibtorrentRid>
-    <_LibtorrentRid Condition="'$(_LibtorrentRid)' == '' And $(TargetFramework.Contains('-windows'))">win-x64</_LibtorrentRid>
-    <_LibtorrentBinary Condition="$(TargetFramework.Contains('-windows'))">$(LibtorrentNativeRoot)/$(_LibtorrentRid)/watchtorrent_libtorrent.dll</_LibtorrentBinary>
+    <_LibtorrentRid Condition="'$(_LibtorrentRid)' == '' And '$(_IsWindowsDesktopTarget)' == 'true'">win-x64</_LibtorrentRid>
+    <_LibtorrentRid Condition="'$(_LibtorrentRid)' == '' And '$(_IsLinuxTarget)' == 'true'">linux-x64</_LibtorrentRid>
+    <_LibtorrentBinary Condition="'$(_IsWindowsDesktopTarget)' == 'true'">$(LibtorrentNativeRoot)/$(_LibtorrentRid)/watchtorrent_libtorrent.dll</_LibtorrentBinary>
+    <_LibtorrentBinary Condition="'$(_IsLinuxTarget)' == 'true'">$(LibtorrentNativeRoot)/$(_LibtorrentRid)/libwatchtorrent_libtorrent.so</_LibtorrentBinary>
     <_LibtorrentBinary Condition="$(TargetFramework.Contains('-android'))">$(LibtorrentNativeRoot)/$(_LibtorrentRid)/libwatchtorrent_libtorrent.so</_LibtorrentBinary>
     <_LibtorrentBinary Condition="$(TargetFramework.Contains('-ios'))">$(LibtorrentNativeRoot)/$(_LibtorrentRid)/libwatchtorrent_libtorrent.a</_LibtorrentBinary>
   </PropertyGroup>
-  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+  <ItemGroup Condition="'$(_IsWindowsDesktopTarget)' == 'true' And Exists('$(_LibtorrentBinary)')">
     <Content Include="$(_LibtorrentBinary)" Link="watchtorrent_libtorrent.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_IsLinuxTarget)' == 'true' And Exists('$(_LibtorrentBinary)')">
+    <Content Include="$(_LibtorrentBinary)" Link="libwatchtorrent_libtorrent.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
     <AndroidNativeLibrary Include="$(LibtorrentNativeRoot)/android-arm64/libwatchtorrent_libtorrent.so" Abi="arm64-v8a" Condition="Exists('$(LibtorrentNativeRoot)/android-arm64/libwatchtorrent_libtorrent.so')" />
@@ -22,10 +29,10 @@
     </NativeReference>
   </ItemGroup>
   <ItemGroup>
-    <Content Include="$(LibtorrentNativeRoot)/$(_LibtorrentRid)/licenses/*.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="$(TargetFramework.Contains('-windows'))" />
+    <Content Include="$(LibtorrentNativeRoot)/$(_LibtorrentRid)/licenses/*.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="('$(_IsWindowsDesktopTarget)' == 'true' Or '$(_IsLinuxTarget)' == 'true') And Exists('$(LibtorrentNativeRoot)/$(_LibtorrentRid)/licenses')" />
     <MauiAsset Include="$(LibtorrentNativeRoot)/$(_LibtorrentRid)/licenses/*.txt" LogicalName="licenses/%(Filename)%(Extension)" Condition="$(TargetFramework.Contains('-android')) Or $(TargetFramework.Contains('-ios'))" />
   </ItemGroup>
-  <Target Name="VerifyLibtorrentNative" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != ''">
-    <Error Condition="!Exists('$(_LibtorrentBinary)')" Text="Missing libtorrent native binary for $(_LibtorrentRid). Run scripts/build-native.ps1 for this device before building the app." />
+  <Target Name="VerifyLibtorrentNative" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != '' And '$(AllowMissingNative)' != 'true'">
+    <Error Condition="!Exists('$(_LibtorrentBinary)')" Text="Missing libtorrent native binary for $(_LibtorrentRid). Run scripts/build-native.ps1 (or scripts/build-linux.sh on Linux) for this target before building the app." />
   </Target>
 </Project>

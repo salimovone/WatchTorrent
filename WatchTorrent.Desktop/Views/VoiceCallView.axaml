@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
+             x:Class="WatchTorrent.Desktop.Views.VoiceCallView">
+  <ScrollViewer Padding="28,22,28,32">
+    <StackPanel MaxWidth="640" HorizontalAlignment="Left" Spacing="22">
+      <TextBlock Text="{loc:Translate S211}" Classes="page-title" />
+
+      <Border Classes="card" Width="560">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Ellipse x:Name="Indicator" Width="10" Height="10" VerticalAlignment="Center" Fill="#888888" />
+            <TextBlock x:Name="ConnectionState" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock x:Name="StatusLabel" TextWrapping="Wrap" Classes="muted" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Spacing="10" Width="560">
+        <Button x:Name="Offer" Content="{loc:Translate S182}" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CreateOffer" />
+        <Button x:Name="Pick" Content="{loc:Translate S067}" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenLink" />
+        <Button x:Name="Accept" Content="{loc:Translate S184}" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="AcceptOffer" />
+        <Button x:Name="Mic" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ToggleMic" />
+        <Button x:Name="Hangup" Content="{loc:Translate S172}" Classes="ghost" Foreground="{StaticResource LeechBrush}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="EndCall" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

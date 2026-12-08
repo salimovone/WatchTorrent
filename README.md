@@ -102,6 +102,23 @@ The script writes a development-signed APK to `artifacts/android/` for devices r
 
 Opening HTTPS invitations directly requires the APK signing certificate to appear in the site's Android App Links association. When distributing an APK signed with a new certificate, add its SHA-256 fingerprint to the [GitHub Pages deployment](https://github.com/salimovone/salimovone.github.io/blob/main/.well-known/assetlinks.json).
 
+### Linux (Avalonia Desktop)
+
+WatchTorrent includes a native Linux desktop target (`WatchTorrent.Desktop`, powered by Avalonia UI and `LibVLCSharp.Avalonia`). Run the build script on Linux (Ubuntu/Debian/Arch/Fedora or GitHub Actions `ubuntu-latest`) with `cmake`, `git`, `curl`, `unzip`, `python3`, `libssl-dev`, `vlc`, `libvlc-dev`, and the pinned .NET SDK installed:
+
+```bash
+chmod +x scripts/build-linux.sh
+./scripts/build-linux.sh
+```
+
+Run `./artifacts/linux-x64/run.sh` (or `./artifacts/linux-arm64/run.sh` on ARM64). On GitHub, the [Linux build workflow](.github/workflows/linux-build.yml) automatically builds `libwatchtorrent_libtorrent.so`, `libvoiceconnection_native.so`, runs `WatchTorrent.EngineTests`, and publishes `watchtorrent-linux-x64.tar.gz`.
+
+To cross-publish only the managed Linux binary from Windows (without Linux `.so` binaries), run:
+
+```powershell
+./scripts/build.ps1 -Target Linux -AllowMissingNative
+```
+
 ### macOS and iOS
 
 I don’t have a Mac to build and test Apple releases. If you have a Mac and Xcode, you can work on Apple builds from source. The iOS target still needs a native VoiceConnection adapter, and macOS needs an app target and native dependencies. [iOS device setup notes](WatchTorrent/Platforms/iOS/README.md)

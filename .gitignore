@@ -36,3 +36,6 @@ artifacts/
 # Local SDKs and validation tools
 .tools/
 native/artifacts/
+
+# Local site scratch
+sites/

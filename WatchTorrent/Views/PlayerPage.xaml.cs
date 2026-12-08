@@ -5,7 +5,7 @@ using WatchTorrent.ViewModels;
 
 namespace WatchTorrent.Views
 {
-    public partial class PlayerPage : ContentPage
+    public partial class PlayerPage : ContentPage, IQueryAttributable
     {
         private const int DoubleTapMs = 300;
         private const double SeekStepSeconds = 10;
@@ -43,6 +43,8 @@ namespace WatchTorrent.Views
         {
             if (call != null) await call.ToggleMicrophoneAsync();
         }
+
+        public void ApplyQueryAttributes(IDictionary<string, object> query) => _viewModel.ApplyQueryAttributes(query);
 
         public PlayerPage(PlayerViewModel viewModel)
         {

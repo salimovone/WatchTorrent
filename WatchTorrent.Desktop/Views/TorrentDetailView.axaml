@@ -1,0 +1,154 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
+             xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
+             xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
+             x:Class="WatchTorrent.Desktop.Views.TorrentDetailView">
+  <Grid RowDefinitions="Auto,*">
+    <Grid Margin="28,18,28,8" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+      <Button Classes="ghost" Padding="12,8" Click="OnBackClicked">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_back.svg" Width="16" Height="16" />
+          <TextBlock Text="{loc:Translate S011}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <ScrollViewer Grid.Row="1" Padding="28,8,28,32">
+      <StackPanel MaxWidth="1040" HorizontalAlignment="Stretch" Spacing="22">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+          <Button Command="{Binding OpenPosterCommand}"
+                  Background="Transparent"
+                  Padding="0"
+                  IsVisible="{Binding HasPoster}"
+                  Cursor="Hand">
+            <Border Width="156" Height="234" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Surface2Brush}">
+              <controls:PosterImage ImageUrl="{Binding PosterUrl}" />
+            </Border>
+          </Button>
+          <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Top">
+            <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding DisplayDetail.Tags}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="pill" Margin="0,0,6,6">
+                    <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="8" IsVisible="{Binding IsLoaded}">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Content="{loc:Translate S195}" Classes="primary" Command="{Binding WatchCommand}" Padding="24,11" />
+                <Button Content="{Binding DownloadButtonText}"
+                        Classes="ghost"
+                        Command="{Binding DownloadCommand}"
+                        IsEnabled="{Binding IsAddingDownload, Converter={StaticResource InvertBool}}"
+                        Padding="20,11" />
+              </StackPanel>
+              <TextBlock Text="{loc:Translate S196}" Classes="muted" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+
+        <Border Classes="card">
+          <Grid ColumnDefinitions="*,1,*,1,*" ColumnSpacing="14">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{loc:Translate S066}" Classes="muted" />
+              <TextBlock Text="{Binding Size}" FontWeight="SemiBold" />
+            </StackPanel>
+            <Border Grid.Column="1" Background="{StaticResource StrokeBrush}" />
+            <StackPanel Grid.Column="2" Spacing="4">
+              <TextBlock Text="{loc:Translate S088}" Classes="muted" />
+              <TextBlock Text="{Binding Seeders, StringFormat='{}{0:N0}'}" FontWeight="SemiBold" Foreground="{StaticResource SeedBrush}" />
+            </StackPanel>
+            <Border Grid.Column="3" Background="{StaticResource StrokeBrush}" />
+            <StackPanel Grid.Column="4" Spacing="4">
+              <TextBlock Text="{loc:Translate S256}" Classes="muted" />
+              <TextBlock Text="{Binding Leechers, StringFormat='{}{0:N0}'}" FontWeight="SemiBold" Foreground="{StaticResource LeechBrush}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <ProgressBar IsIndeterminate="True" Width="200" IsVisible="{Binding IsLoading}" HorizontalAlignment="Left" />
+
+        <Border Classes="card" IsVisible="{Binding HasError}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="{Binding ErrorMessage}" Classes="muted" TextWrapping="Wrap" />
+            <Button Content="{loc:Translate S139}" Classes="primary" Command="{Binding RetryCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsLoaded}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="{Binding TechnicalDetailsText}" Classes="ghost" Command="{Binding ToggleTechnicalDetailsCommand}" />
+            <Button Content="{Binding CopyMagnetText}" Classes="ghost" Command="{Binding CopyMagnetCommand}" />
+            <Button Content="{loc:Translate S241}" Classes="ghost" Command="{Binding OpenExternalCommand}" />
+            <Button Content="{loc:Translate S198}" Classes="ghost" Command="{Binding ShowDescriptionCommand}" IsVisible="{Binding DisplayDetail.HasDescription}" />
+          </StackPanel>
+
+          <Border Classes="card" IsVisible="{Binding ShowTechnicalDetails}">
+            <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="16">
+              <TextBlock Text="{loc:Translate S245}" Classes="muted" />
+              <TextBlock Grid.Column="1" Text="{Binding DisplayDetail.UploadedBy}" />
+              <TextBlock Grid.Row="1" Text="{loc:Translate S145}" Classes="muted" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DisplayDetail.DateUploaded}" />
+              <TextBlock Grid.Row="2" Text="{loc:Translate S187}" Classes="muted" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DisplayDetail.DateLastChecked}" />
+              <TextBlock Grid.Row="3" Text="{loc:Translate S243}" Classes="muted" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DisplayDetail.DownloadCountText}" />
+              <TextBlock Grid.Row="4" Text="InfoHash" Classes="muted" />
+              <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DisplayDetail.InfoHash}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+            </Grid>
+          </Border>
+
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding FilesHeader}" Classes="section-title" />
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <ItemsControl ItemsSource="{Binding VisibleFiles}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding}" Margin="0,2" TextWrapping="Wrap" FontSize="13" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="{Binding ShowAllFilesText}"
+                        Classes="ghost"
+                        Command="{Binding ShowAllFilesCommand}"
+                        IsVisible="{Binding CanShowAllFiles}"
+                        HorizontalAlignment="Left"
+                        Margin="0,8,0,0" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel Spacing="10" IsVisible="{Binding DisplayDetail.HasComments}">
+            <TextBlock Text="{Binding DisplayDetail.CommentsHeader}" Classes="section-title" />
+            <ItemsControl ItemsSource="{Binding DisplayDetail.Comments}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="card" Margin="0,0,0,10">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Username}" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Posted}" Classes="muted" />
+                      </Grid>
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

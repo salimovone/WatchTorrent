@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="TorrentReader/TorrentReader.csproj" />
+  <Project Path="WatchTorrent.AppCore/WatchTorrent.AppCore.csproj" />
+  <Project Path="WatchTorrent.Desktop/WatchTorrent.Desktop.csproj" />
   <Project Path="WatchTorrent/WatchTorrent.csproj">
     <Deploy Solution="Debug|*" />
   </Project>

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Windows','AndroidArm64','AndroidArm','AndroidX64','iOS','iOSSimulatorArm64','iOSSimulatorX64')]
+    [ValidateSet('Windows','Linux','LinuxArm64','AndroidArm64','AndroidArm','AndroidX64','iOS','iOSSimulatorArm64','iOSSimulatorX64')]
     [string]$Target='Windows',
     [string]$CMakePath='cmake',
     [string]$AndroidNdkDirectory=$env:ANDROID_NDK_HOME
@@ -37,6 +37,8 @@ if(!(Get-Command $CMakePath -ErrorAction SilentlyContinue)) {
 }
 $triplet=switch($Target){
     Windows{'x64-windows-static-md'}
+    Linux{'x64-linux'}
+    LinuxArm64{'arm64-linux'}
     AndroidArm64{'arm64-android'}
     AndroidArm{'arm-android'}
     AndroidX64{'x64-android'}
@@ -46,6 +48,8 @@ $triplet=switch($Target){
 }
 $rid=switch($Target){
     Windows{'win-x64'}
+    Linux{'linux-x64'}
+    LinuxArm64{'linux-arm64'}
     AndroidArm64{'android-arm64'}
     AndroidArm{'android-arm'}
     AndroidX64{'android-x64'}
@@ -76,17 +80,24 @@ if($Target.StartsWith('Android')) {
     $architecture=if($Target -eq 'iOSSimulatorX64'){'x86_64'}else{'arm64'}
     $options+=@('-G','Ninja','-DCMAKE_SYSTEM_NAME=iOS',"-DCMAKE_OSX_SYSROOT=$sdk",
         "-DCMAKE_OSX_ARCHITECTURES=$architecture",'-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0')
+} elseif($Target.StartsWith('Linux')) {
+    if (Get-Command ninja -ErrorAction SilentlyContinue) { $options += @('-G','Ninja') }
+    if ($Target -eq 'LinuxArm64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {
+        $options += @('-DCMAKE_SYSTEM_NAME=Linux','-DCMAKE_SYSTEM_PROCESSOR=aarch64','-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc','-DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++')
+    }
 } else {
     $options+=@('-G','Visual Studio 18 2026','-A','x64')
 }
 Run $CMakePath $options
 Run $CMakePath @('--build',$build,'--config','Release','--parallel','4')
 $installArguments=@('--install',$build,'--config','Release')
-if($Target.StartsWith('Android')){$installArguments+='--strip'}
+if($Target.StartsWith('Android') -or $Target.StartsWith('Linux')){$installArguments+='--strip'}
 Run $CMakePath $installArguments
 if($Target -eq 'Windows') {
     $ctest=Join-Path (Split-Path -Parent (Get-Command $CMakePath).Source) 'ctest.exe'
     Run $ctest @('--test-dir',$build,'-C','Release','--output-on-failure')
+} elseif($Target -eq 'Linux' -or ($Target -eq 'LinuxArm64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64')) {
+    Run ctest @('--test-dir',$build,'--output-on-failure')
 }
 if($Target.StartsWith('iOS')) {
     # A static archive does not automatically contain its CMake dependencies.

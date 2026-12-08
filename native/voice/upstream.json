@@ -11,5 +11,13 @@
   "windows": {
     "url": "https://github.com/pytgcalls/ntgcalls/releases/download/v3.0.7/ntgcalls.windows-x86_64-shared_libs.zip",
     "sha256": "6141e736ba7fa718917b411893209d9266f11b26d0fb6560d3720d25264b48d4"
+  },
+  "linux": {
+    "url": "https://github.com/pytgcalls/ntgcalls/releases/download/v3.0.7/ntgcalls.linux-x86_64-shared_libs.zip",
+    "sha256": "817bf6e070d96117ed3d9e96f61be1f922e699104ed9ab47a59e3b22dc1d2d6a"
+  },
+  "linuxArm64": {
+    "url": "https://github.com/pytgcalls/ntgcalls/releases/download/v3.0.7/ntgcalls.linux-arm64-shared_libs.zip",
+    "sha256": "7ef80b08045c0c2f1d114b745b8bb50306ef34f27bf7682894c4d5aad7625c81"
   }
 }

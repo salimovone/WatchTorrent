@@ -1,0 +1,54 @@
+name: Build Linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master, avalonia ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master, avalonia ]
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config \
+            curl zip unzip tar python3 \
+            libssl-dev vlc libvlc-dev
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache vcpkg binary cache and voice downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            .tools/vcpkg-cache
+            .tools/voice-downloads
+          key: linux-x64-native-${{ hashFiles('native/vcpkg.json', 'native/voice/upstream.json', 'scripts/build-linux.sh') }}
+          restore-keys: |
+            linux-x64-native-
+
+      - name: Build native libraries, run tests, and publish Linux x64
+        run: |
+          chmod +x scripts/build-linux.sh
+          ./scripts/build-linux.sh
+
+      - name: Package tarball
+        run: |
+          tar -C artifacts -czf artifacts/watchtorrent-linux-x64.tar.gz linux-x64
+
+      - name: Upload Linux x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: watchtorrent-linux-x64
+          path: artifacts/watchtorrent-linux-x64.tar.gz

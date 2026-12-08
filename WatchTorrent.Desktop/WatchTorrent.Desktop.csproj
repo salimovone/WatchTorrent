@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>WatchTorrent</AssemblyName>
+    <RootNamespace>WatchTorrent.Desktop</RootNamespace>
+    <ApplicationIcon>..\WatchTorrent\Resources\AppIcon\watchtorrent.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.2.5</Version>
+    <InformationalVersion>1.2.5</InformationalVersion>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <SatelliteResourceLanguages>en;en-US;en-us;uz;uz-Latn-UZ</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('linux')))">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\WatchTorrent\Resources\Images\*.svg" LinkBase="Assets\Images" />
+    <AvaloniaResource Include="..\WatchTorrent\Resources\AppIcon\appicon.png" Link="Assets\appicon.png" />
+    <AvaloniaResource Include="..\WatchTorrent\Resources\Fonts\*.ttf" LinkBase="Assets\Fonts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.13" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="LibVLCSharp.Avalonia" Version="3.10.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="11.3.9.5" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('windows')))">
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WatchTorrent.AppCore\WatchTorrent.AppCore.csproj" />
+    <ProjectReference Include="..\WatchTorrent.Core\WatchTorrent.Core.csproj" />
+    <ProjectReference Include="..\WatchTorrent.Libtorrent\WatchTorrent.Libtorrent.csproj" />
+    <ProjectReference Include="..\TorrentReader\TorrentReader.csproj" />
+    <ProjectReference Include="..\VoiceConnection\VoiceConnection.csproj" />
+  </ItemGroup>
+
+  <Import Project="../native/NativePackaging.targets" />
+  <Import Project="../native/voice/NativePackaging.targets" />
+</Project>

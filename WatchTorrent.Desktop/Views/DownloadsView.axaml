@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
+             x:Name="Root"
+             x:Class="WatchTorrent.Desktop.Views.DownloadsView">
+  <Grid RowDefinitions="Auto,*">
+    <StackPanel Margin="28,22,28,14" Spacing="8">
+      <TextBlock Text="{loc:Translate S247}" Classes="page-title" />
+      <TextBlock Text="{Binding EngineStatus}"
+                 Classes="muted"
+                 IsVisible="{Binding EngineStatus, Converter={StaticResource StringNotEmpty}}" />
+      <ItemsControl ItemsSource="{Binding PartnerDownloads}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="card" Margin="0,6,0,0">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Percent, StringFormat='Sherigingizning yuklamasi · {0}%'}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Value="{Binding Fraction}" Maximum="1" Height="6" Foreground="{StaticResource AccentBrush}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" Padding="24,0,24,24">
+      <Panel>
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="card" Width="440" Margin="0,0,16,16">
+                <StackPanel Spacing="12">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Button Click="OnDetailsClicked" Tag="{Binding}" Background="Transparent" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Cursor="Hand">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{loc:Translate S012}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Grid.Column="1"
+                            Content="✕"
+                            Classes="ghost"
+                            Padding="10,6"
+                            ToolTip.Tip="{loc:Translate S114}"
+                            Command="{Binding #Root.DataContext.RemoveCommand}"
+                            CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanInteract}" />
+                  </Grid>
+
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Text="{Binding StatusText}" Classes="muted" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                  </Grid>
+
+                  <ProgressBar Value="{Binding Progress}" Maximum="1" Height="6" Foreground="{StaticResource AccentBrush}" />
+
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding SizeText}" Classes="muted" />
+                    <TextBlock Text="{Binding TransferText}" Classes="muted" IsVisible="{Binding IsRunning}" />
+                  </StackPanel>
+
+                  <WrapPanel Orientation="Horizontal">
+                    <Button Content="{loc:Translate S195}"
+                            Classes="primary"
+                            Margin="0,0,8,6"
+                            Command="{Binding #Root.DataContext.WatchCommand}"
+                            CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanInteract}" />
+                    <Button Content="{Binding ToggleText}"
+                            Classes="ghost"
+                            Margin="0,0,8,6"
+                            Command="{Binding #Root.DataContext.ToggleCommand}"
+                            CommandParameter="{Binding}"
+                            IsVisible="{Binding CanToggle}"
+                            IsEnabled="{Binding CanInteract}" />
+                    <Button Content="{loc:Translate S113}"
+                            Classes="ghost"
+                            Margin="0,0,8,6"
+                            Command="{Binding #Root.DataContext.OpenCommand}"
+                            CommandParameter="{Binding}"
+                            IsEnabled="{Binding CanInteract}" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel IsVisible="{Binding IsEmpty}" MaxWidth="460" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,16,0,0" Spacing="8">
+          <TextBlock Text="{loc:Translate S247}" Classes="section-title" />
+          <TextBlock Text="{loc:Translate S250}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Tests', 'Windows', 'WindowsInstaller', 'Android', 'iOSSimulator')]
+    [ValidateSet('Tests', 'Windows', 'WindowsInstaller', 'DesktopWindows', 'Linux', 'LinuxArm64', 'Android', 'iOSSimulator')]
     [string] $Target = 'Tests',
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Release',
     [switch] $RestoreWorkloads,
+    [switch] $AllowMissingNative,
     [string] $DotNetPath = 'dotnet',
     [string] $AndroidSdkDirectory = $env:ANDROID_HOME,
     [string] $JavaSdkDirectory = $env:JAVA_HOME,
@@ -72,6 +73,24 @@ try {
     }
     if ($Target -in @('Windows', 'WindowsInstaller') -and ![Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Windows)) { throw 'Windows packaging requires Windows.' }
     if ($Target -eq 'iOSSimulator' -and ![Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX)) { throw 'iOS packaging requires macOS and Xcode.' }
+
+    if ($Target -in @('DesktopWindows', 'Linux', 'LinuxArm64')) {
+        $rid = switch ($Target) {
+            'DesktopWindows' { 'win-x64' }
+            'Linux' { 'linux-x64' }
+            'LinuxArm64' { 'linux-arm64' }
+        }
+        $output = Join-Path $repoRoot "artifacts/$($Target.ToLowerInvariant())"
+        if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
+        $arguments = @('publish', 'WatchTorrent.Desktop/WatchTorrent.Desktop.csproj', '-c', $Configuration,
+            '-r', $rid, '--self-contained', 'true', '-p:WatchTorrentTarget=net10.0', '--nologo', '-o', $output,
+            "-bl:$repoRoot/artifacts/$Target.binlog")
+        if ($AllowMissingNative) { $arguments += '-p:AllowMissingNative=true' }
+        New-Item -ItemType Directory -Force (Join-Path $repoRoot 'artifacts') | Out-Null
+        Invoke-DotNet -Arguments $arguments
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $output
+        return
+    }
     if ($RestoreWorkloads) {
         Invoke-DotNet -Arguments @('workload', 'install', $workload, '--skip-manifest-update')
     }

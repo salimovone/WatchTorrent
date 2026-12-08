@@ -122,6 +122,7 @@
 	</Target>
 
 	<ItemGroup>
+	  <ProjectReference Include="..\WatchTorrent.AppCore\WatchTorrent.AppCore.csproj" />
 	  <ProjectReference Include="..\TorrentReader\TorrentReader.csproj" />
       <ProjectReference Include="..\WatchTorrent.Core\WatchTorrent.Core.csproj" />
       <ProjectReference Include="..\WatchTorrent.Libtorrent\WatchTorrent.Libtorrent.csproj" />
