@@ -85,7 +85,7 @@ public static class AppHost
         public string AppDataDirectory => Path.Combine(Path.GetTempPath(), "WatchTorrent");
         public string CacheDirectory => Path.Combine(Path.GetTempPath(), "WatchTorrent", "Cache");
         public string DefaultDownloadDirectory => Path.Combine(Path.GetTempPath(), "WatchTorrent", "Downloads");
-        public string AppVersion => "1.3.2";
+        public string AppVersion => "1.3.3";
         public string SystemLanguageTag => CultureInfo.CurrentUICulture.Name;
         public bool IsMobile => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
         public bool IsAndroid => OperatingSystem.IsAndroid();
