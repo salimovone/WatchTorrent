@@ -127,22 +127,7 @@ namespace WatchTorrent
             }
         }
 
-        private async Task<DownloadItem> EnsureMovieDownloadAsync(MovieInvite movie)
-        {
-            var existing = downloads.FindByMagnet(movie.Magnet);
-            var localFile = movie.SelectFile(existing);
-            if (existing != null && localFile != null && localFile.BitField.AllTrue && File.Exists(localFile.FullPath))
-                return existing;
-
-            var download = await downloads.AddAsync(movie.Magnet, movie.Title);
-            var selected = movie.SelectFile(download);
-            if (selected?.Priority == Priority.DoNotDownload)
-            {
-                await download.Manager.SetFilePriorityAsync(selected, Priority.Normal);
-                await downloads.SaveAsync();
-            }
-            return download;
-        }
+        private Task<DownloadItem> EnsureMovieDownloadAsync(MovieInvite movie) => downloads.DownloadInvitedAsync(movie);
 
         private async Task ReportProgressAsync(Guid id, DownloadItem item, CancellationToken token)
         {

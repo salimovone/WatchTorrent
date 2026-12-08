@@ -156,6 +156,31 @@ public sealed class DownloadService : ViewModels.ObservableObject, IDisposable
         finally { _addLock.Release(); }
     }
 
+    // "Download" on a shared-movie invitation fetches the whole torrent the partner shared, so a series
+    // brings every episode, not only the one the invitation points at; that episode goes first. Files
+    // skipped earlier (e.g. by streaming a single episode) are re-enabled; nothing is ever lowered.
+    internal async Task<DownloadItem> DownloadInvitedAsync(MovieInvite movie, CancellationToken token = default)
+    {
+        var item = await AddAsync(movie.Magnet, movie.Title);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
+        wait.CancelAfter(TimeSpan.FromSeconds(45));
+        try { await WaitForMetadataAsync(item, wait.Token); }
+        // Without metadata yet, a new torrent downloads all files by default once it arrives.
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return item; }
+
+        var selected = movie.SelectFile(item);
+        bool changed = false;
+        foreach (var file in item.Manager.Files)
+        {
+            var wanted = file == selected ? Priority.High : Priority.Normal;
+            if (file.Priority >= wanted) continue;
+            await item.Manager.SetFilePriorityAsync(file, wanted);
+            changed = true;
+        }
+        if (changed) await SaveAsync();
+        return item;
+    }
+
     public Task PauseAsync(DownloadItem item) => SetPausedAsync(item, true);
     public Task ResumeAsync(DownloadItem item) => SetPausedAsync(item, false);
     private async Task SetPausedAsync(DownloadItem item, bool paused)

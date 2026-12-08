@@ -122,8 +122,8 @@ On GitHub, the [Linux build workflow](.github/workflows/linux-build.yml) automat
 Extract the zip and run the installer. It installs for your user and does not need root:
 
 ```bash
-unzip watchtorrent-1.3.5-linux-x64.zip
-bash watchtorrent-1.3.5-linux-x64/install.sh
+unzip watchtorrent-1.3.6-linux-x64.zip
+bash watchtorrent-1.3.6-linux-x64/install.sh
 ```
 
 The app is installed to `~/.local/opt/watchtorrent`, and WatchTorrent appears in the application menu. To install for every user under `/opt`, run `sudo bash install.sh --system`. The installer warns you about missing dependencies and offers to install them. VLC (`libvlc`) is required. WebKitGTK 4.1 is optional and is used for Cloudflare-protected sites. On Arch or CachyOS, install both with `sudo pacman -S --needed vlc webkit2gtk-4.1`.

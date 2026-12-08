@@ -131,25 +131,7 @@ internal sealed class DesktopCallCoordinator
         catch { Call.Send(new(movie.Session, "decline")); }
     }
 
-    private async Task<DownloadItem> EnsureMovieDownloadAsync(MovieInvite movie)
-    {
-        await _downloads.InitializeAsync();
-        var item = _downloads.FindByMagnet(movie.Magnet);
-        if (item != null) return item;
-        item = await _downloads.AddAsync(movie.Magnet, movie.Title);
-        var wait = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        await _downloads.WaitForMetadataAsync(item, wait.Token);
-        var file = movie.SelectFile(item);
-        if (file != null)
-        {
-            foreach (var other in item.Manager.Files)
-            {
-                await item.Manager.SetFilePriorityAsync(other, other == file ? Priority.High :
-                    MediaFiles.IsSubtitle(other) ? Priority.High : Priority.DoNotDownload);
-            }
-        }
-        return item;
-    }
+    private Task<DownloadItem> EnsureMovieDownloadAsync(MovieInvite movie) => _downloads.DownloadInvitedAsync(movie);
 
     private async Task ReportProgressAsync(Guid sessionId, DownloadItem item, CancellationToken token)
     {
