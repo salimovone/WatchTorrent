@@ -19,7 +19,7 @@ internal static class PosterBitmapCache
 
     static PosterBitmapCache()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("WatchTorrent/1.2.5");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("WatchTorrent/1.3.2");
     }
 
     public static Task<Bitmap?> LoadAsync(string? url)

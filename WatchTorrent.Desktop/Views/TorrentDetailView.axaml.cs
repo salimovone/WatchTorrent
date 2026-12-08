@@ -20,6 +20,7 @@ public partial class TorrentDetailView : UserControl
     {
         DataContext = _viewModel = viewModel;
         _goBack = goBack;
+        BackButton.IsVisible = !OperatingSystem.IsWindows();
         var query = new Dictionary<string, object>();
         if (download != null) query["Download"] = download;
         else if (item != null) query["Item"] = item;

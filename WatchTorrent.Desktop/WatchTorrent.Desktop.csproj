@@ -8,8 +8,8 @@
     <RootNamespace>WatchTorrent.Desktop</RootNamespace>
     <ApplicationIcon>..\WatchTorrent\Resources\AppIcon\watchtorrent.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.2.5</Version>
-    <InformationalVersion>1.2.5</InformationalVersion>
+    <Version>1.3.2</Version>
+    <InformationalVersion>1.3.2</InformationalVersion>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <SatelliteResourceLanguages>en;en-US;en-us;uz;uz-Latn-UZ</SatelliteResourceLanguages>
@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="..\WatchTorrent\Resources\Images\*.svg" Link="Assets\Images\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="Assets\Images\*.svg" />
     <AvaloniaResource Include="..\WatchTorrent\Resources\AppIcon\appicon.png" Link="Assets\appicon.png" />
     <AvaloniaResource Include="..\WatchTorrent\Resources\Fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
   </ItemGroup>
@@ -38,6 +39,20 @@
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('windows')))">
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <!-- NVIDIA RTX Video Super Resolution detection (same as the MAUI WinUI build). -->
+    <PackageReference Include="SharpDX.Direct3D11" Version="4.2.0" />
+  </ItemGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('windows')))">
+    <DefineConstants>$(DefineConstants);WT_SHARPDX</DefineConstants>
+  </PropertyGroup>
+
+  <!-- The Windows app ships for win-x64 only: skip the x86/arm64 VLC copies (~200 MB) and unused VLC modules. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win-x64'))">
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+  </PropertyGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win-x64'))">
+    <VlcWindowsX64ExcludeFiles Include="libvlc.lib;libvlccore.lib;lua\http\**;lua\sd\**;lua\extensions\**;plugins\access_output\**;plugins\stream_out\**;plugins\visualization\**;plugins\video_splitter\**;plugins\access\libbluray*.jar;plugins\access\libdcp_plugin.dll" />
   </ItemGroup>
 
   <ItemGroup>

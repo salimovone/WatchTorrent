@@ -1,62 +1,122 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
+             xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
+             xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
              x:Class="WatchTorrent.Desktop.Views.SettingsView">
-  <ScrollViewer Padding="28,22,28,32">
-    <StackPanel MaxWidth="680" HorizontalAlignment="Left" Spacing="26">
+  <UserControl.Styles>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.reset">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="20,20,20,32" Spacing="28" MaxWidth="680">
       <TextBlock Text="{loc:Translate S163}" Classes="page-title" />
 
-      <StackPanel Spacing="10">
+      <StackPanel Spacing="12">
         <TextBlock Text="{loc:Translate Language}" Classes="section-title" />
-        <ComboBox ItemsSource="{Binding LanguageOptions}"
-                  SelectedIndex="{Binding LanguageIndex, Mode=TwoWay}"
-                  HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
-            <DataTemplate>
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <TextBlock Text="{loc:Translate LanguageHelp}" Classes="muted" TextWrapping="Wrap" />
+        <StackPanel Spacing="8">
+          <controls:Dropdown Title="{loc:Translate Language}"
+                             TrailingIcon="{Binding LanguageFlag}"
+                             ItemsSource="{Binding LanguageOptions}"
+                             SelectedIndex="{Binding LanguageIndex, Mode=TwoWay}" />
+          <TextBlock Text="{loc:Translate LanguageHelp}" Classes="setting-description" />
+        </StackPanel>
       </StackPanel>
 
-      <StackPanel Spacing="10">
-        <TextBlock Text="{loc:Translate S247}" Classes="section-title" />
-        <Border Classes="card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{loc:Translate S115}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding DownloadDirectory}" Classes="muted" TextWrapping="Wrap" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <Button Content="{loc:Translate S112}" Classes="ghost" Click="ChooseFolder" />
-              <Button Content="{loc:Translate S015}" Classes="ghost" Click="RestoreFolder" IsVisible="{Binding UsesCustomDirectory}" />
-            </StackPanel>
-          </Grid>
-        </Border>
-
-        <Border Classes="card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{loc:Translate S248}" FontWeight="SemiBold" />
-              <TextBlock Text="{loc:Translate S249}" Classes="muted" TextWrapping="Wrap" />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding KeepScreenOnInDownloads, Mode=TwoWay}" VerticalAlignment="Center" />
-          </Grid>
-        </Border>
-
-        <Border Classes="card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{loc:Translate S053}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding BackgroundDownloadsDescription}" Classes="muted" TextWrapping="Wrap" />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding BackgroundDownloads, Mode=TwoWay}" VerticalAlignment="Center" />
-          </Grid>
-        </Border>
+      <StackPanel Spacing="12" IsVisible="{Binding CanSwitchHdr}">
+        <TextBlock Text="{loc:Translate S195}" Classes="section-title" />
+        <StackPanel Spacing="8">
+          <Border Classes="setting-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Text="{loc:Translate S062}" Classes="setting-name" />
+              <ToggleSwitch IsChecked="{Binding HdrOutput, Mode=TwoWay}" />
+            </Grid>
+          </Border>
+          <TextBlock Text="{Binding HdrDescription}" Classes="setting-description" />
+        </StackPanel>
       </StackPanel>
 
-      <TextBlock Text="{Binding AppVersion}" Classes="muted" />
+      <StackPanel Spacing="12" IsVisible="{Binding CanUseNvidiaSuperResolution}">
+        <TextBlock Text="{loc:Translate S195}" Classes="section-title" />
+        <StackPanel Spacing="8">
+          <Border Classes="setting-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Text="{loc:Translate NvidiaSuperResolution}" Classes="setting-name" />
+              <ToggleSwitch IsChecked="{Binding NvidiaSuperResolutionOutput, Mode=TwoWay}" />
+            </Grid>
+          </Border>
+          <TextBlock Text="{loc:Translate SettingsNvidiaSuperResolutionHelp}" Classes="setting-description" />
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Spacing="12">
+        <TextBlock Text="{loc:Translate S254}" Classes="section-title" />
+        <StackPanel Spacing="16">
+          <StackPanel Spacing="8">
+            <Border Classes="setting-card">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <TextBlock Text="{loc:Translate S058}" Classes="setting-name" />
+                <ToggleSwitch IsChecked="{Binding BackgroundDownloads, Mode=TwoWay}" />
+              </Grid>
+            </Border>
+            <TextBlock Text="{Binding BackgroundDownloadsDescription}" Classes="setting-description" />
+          </StackPanel>
+          <StackPanel Spacing="8">
+            <Border Classes="setting-card">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <TextBlock Text="{loc:Translate S039}" Classes="setting-name" />
+                <ToggleSwitch IsChecked="{Binding KeepScreenOnInDownloads, Mode=TwoWay}" />
+              </Grid>
+            </Border>
+            <TextBlock Text="{loc:Translate S043}" Classes="setting-description" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasBatterySetting}">
+            <Border Classes="setting-card" Padding="0">
+              <Button Classes="hit"
+                      Command="{Binding RequestBatteryExemptionCommand}"
+                      IsHitTestVisible="{Binding !IsBatteryUnrestricted}">
+                <Grid ColumnDefinitions="*,24" ColumnSpacing="12">
+                  <TextBlock Text="{loc:Translate S013}" Classes="setting-name" />
+                  <svg:Svg Grid.Column="1" Path="avares://WatchTorrent/Assets/Images/ic_chevron_right.svg" Width="20" Height="20"
+                           IsVisible="{Binding !IsBatteryUnrestricted}" />
+                  <svg:Svg Grid.Column="1" Path="avares://WatchTorrent/Assets/Images/ic_setting_check.svg" Width="20" Height="20"
+                           IsVisible="{Binding IsBatteryUnrestricted}" />
+                </Grid>
+              </Button>
+            </Border>
+            <TextBlock Text="{Binding BatteryStatus}" Classes="setting-description" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Spacing="12">
+        <TextBlock Text="{loc:Translate S081}" Classes="section-title" />
+        <StackPanel Spacing="8">
+          <Border Classes="setting-card" Padding="0">
+            <Button Classes="hit" Click="ChooseFolder">
+              <Grid ColumnDefinitions="*,24" ColumnSpacing="12">
+                <TextBlock Text="{loc:Translate S131}" Classes="setting-name" />
+                <svg:Svg Grid.Column="1" Path="avares://WatchTorrent/Assets/Images/ic_chevron_right.svg" Width="20" Height="20" />
+              </Grid>
+            </Button>
+          </Border>
+          <TextBlock Text="{Binding DownloadDirectory}" Classes="setting-description" TextWrapping="Wrap" />
+          <TextBlock Text="{loc:Translate S238}" Classes="setting-description" />
+        </StackPanel>
+        <Button Content="{loc:Translate S164}" Classes="ghost reset" IsVisible="{Binding UsesCustomDirectory}" Click="RestoreFolder" />
+      </StackPanel>
+
+      <TextBlock Text="{Binding AppVersion}" Classes="setting-description" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

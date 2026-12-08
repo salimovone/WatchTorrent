@@ -32,6 +32,11 @@ public partial class VoiceCallView : UserControl, ILocalized
 
     private void Render()
     {
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(Render);
+            return;
+        }
         if (_call == null) return;
         ConnectionState.Text = _call.Connected ? L.Get("Ulangan") : _call.Active ? L.Get("Ulanmoqda") : L.Get("Ulanmagan");
         Indicator.Fill = new SolidColorBrush(_call.Connected ? Color.Parse("#B6FF2E") : _call.Active ? Colors.Orange : Colors.Gray);

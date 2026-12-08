@@ -69,7 +69,7 @@ namespace WatchTorrent.Services
             _receiver = new CommandReceiver();
 
             // Faqat o'zimizning PendingIntent'larimiz yetib keladi — boshqa ilovalar filmni boshqara olmaydi.
-            AndroidX.Core.Content.ContextCompat.RegisterReceiver(Platform.AppContext, _receiver, new IntentFilter(CommandAction), AndroidX.Core.Content.ContextCompat.ReceiverNotExported);
+            AndroidX.Core.Content.ContextCompat.RegisterReceiver(Microsoft.Maui.ApplicationModel.Platform.AppContext, _receiver, new IntentFilter(CommandAction), AndroidX.Core.Content.ContextCompat.ReceiverNotExported);
 #elif WINDOWS
             if (!IsSupported || _isEnabled)
             {
@@ -102,7 +102,7 @@ namespace WatchTorrent.Services
 
             if (_receiver != null)
             {
-                Platform.AppContext.UnregisterReceiver(_receiver);
+                Microsoft.Maui.ApplicationModel.Platform.AppContext.UnregisterReceiver(_receiver);
                 _receiver = null;
             }
 #elif WINDOWS
@@ -166,7 +166,7 @@ namespace WatchTorrent.Services
         public static bool Enter()
         {
 #if ANDROID
-            if (!IsSupported || !_isEnabled || Platform.CurrentActivity is not { } activity)
+            if (!IsSupported || !_isEnabled || Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { } activity)
             {
                 return false;
             }
@@ -282,7 +282,7 @@ namespace WatchTorrent.Services
 #if ANDROID
             if (IsActive)
             {
-                Platform.CurrentActivity?.MoveTaskToBack(true);
+                Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.MoveTaskToBack(true);
             }
 #elif WINDOWS
             if (IsActive)
@@ -300,7 +300,7 @@ namespace WatchTorrent.Services
 
         private static readonly Lazy<bool> Supported = new(() =>
             OperatingSystem.IsAndroidVersionAtLeast(26)
-            && Platform.AppContext.PackageManager?.HasSystemFeature(PackageManager.FeaturePictureInPicture) == true);
+            && Microsoft.Maui.ApplicationModel.Platform.AppContext.PackageManager?.HasSystemFeature(PackageManager.FeaturePictureInPicture) == true);
 
         private static CommandReceiver? _receiver;
         private static bool _isEnabled;
@@ -308,7 +308,7 @@ namespace WatchTorrent.Services
         private static double _aspectRatio = 16 / 9.0;
         private static (bool IsEnabled, bool IsPlaying, int Aspect)? _applied;
 
-        private static string CommandAction => $"{Platform.AppContext.PackageName}.PICTURE_IN_PICTURE";
+        private static string CommandAction => $"{Microsoft.Maui.ApplicationModel.Platform.AppContext.PackageName}.PICTURE_IN_PICTURE";
 
         // Nisbat 1000 ga ko'paytirilgan butun son: Rational uchun va kichik tebranishlarda tizimga qayta yubormaslik uchun.
         private static int AspectKey => (int)Math.Round(Math.Clamp(_aspectRatio, 1 / MaxAspectRatio, MaxAspectRatio) * 1000);
@@ -338,7 +338,7 @@ namespace WatchTorrent.Services
         /// <summary>Oyna parametrlari oldindan beriladi: Android 12+ da "Home" bosilganda shular bilan silliq o'tadi.</summary>
         private static void Apply()
         {
-            if (!IsSupported || Platform.CurrentActivity is not { } activity)
+            if (!IsSupported || Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { } activity)
             {
                 return;
             }

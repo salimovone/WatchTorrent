@@ -22,7 +22,9 @@ internal sealed class DesktopAppHost : IAppHost
         _getMainWindow = getMainWindow;
         AppDataDirectory = ResolveAppDataDirectory();
         CacheDirectory = ResolveCacheDirectory();
-        Preferences = new JsonPreferencesStore(Path.Combine(ResolveConfigDirectory(), "settings.json"));
+        var configDirectory = ResolveConfigDirectory();
+        LegacyMauiMigration.Run(AppDataDirectory, configDirectory);
+        Preferences = new JsonPreferencesStore(Path.Combine(configDirectory, "settings.json"));
     }
 
     public IPreferencesStore Preferences { get; }
@@ -36,9 +38,9 @@ internal sealed class DesktopAppHost : IAppHost
     public bool CanSwitchHdr => false;
     public bool PreferHdrOutput => false;
     public bool IsHdrDisplaySupported => false;
-    public bool CanUseNvidiaSuperResolution => false;
-    public bool UseNvidiaSuperResolution => false;
-    public bool IsPictureInPictureActive => false;
+    public bool CanUseNvidiaSuperResolution => NvidiaSuperResolution.IsSupported;
+    public bool UseNvidiaSuperResolution => NvidiaSuperResolution.IsSupported && AppSettings.NvidiaSuperResolution;
+    public bool IsPictureInPictureActive => PlayerWindowController.IsPipActive;
     public bool IsBatteryUnrestricted => true;
     public Func<PlayerAudioOutput.IPcmDevice>? CreatePcmDevice => DesktopPcmFactory.Create();
 
@@ -99,7 +101,7 @@ internal sealed class DesktopAppHost : IAppHost
     public async Task ShareTextAsync(string title, string text)
     {
         await CopyTextAsync(text);
-        await AlertAsync(title, L.Get("Taklif havolasi buferga nusxalandi:") + "\n\n" + text, "OK");
+        _ = AlertAsync(title, L.Get("Taklif havolasi buferga nusxalandi:") + "\n\n" + text, "OK");
     }
 
     public Task<bool> TryOpenUriAsync(Uri uri)
@@ -219,7 +221,7 @@ internal sealed class DesktopAppHost : IAppHost
             var plus = info.IndexOf('+');
             return plus > 0 ? info[..plus] : info;
         }
-        return "1.2.5";
+        return "1.3.2";
     }
 
     private sealed class AvaloniaAppTimer : IAppTimer
@@ -266,6 +268,11 @@ internal sealed class DesktopAppHost : IAppHost
 
                 try
                 {
+                    if (element.ValueKind == JsonValueKind.String && typeof(T) != typeof(string))
+                    {
+                        // Settings imported from the MAUI build are stored as invariant strings.
+                        return FromLegacyString(element.GetString()!, fallback);
+                    }
                     return JsonSerializer.Deserialize<T>(element.GetRawText()) ?? fallback;
                 }
                 catch
@@ -273,6 +280,18 @@ internal sealed class DesktopAppHost : IAppHost
                     return fallback;
                 }
             }
+        }
+
+        private static T FromLegacyString<T>(string text, T fallback)
+        {
+            var type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            object? value = type == typeof(DateTime)
+                ? (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var binary)
+                    ? DateTime.FromBinary(binary)
+                    : DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind))
+                : type.IsEnum ? Enum.Parse(type, text, ignoreCase: true)
+                : Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
+            return value is T typed ? typed : fallback;
         }
 
         public void Set<T>(string key, T value)

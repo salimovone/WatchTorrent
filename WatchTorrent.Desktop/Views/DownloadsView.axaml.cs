@@ -8,22 +8,29 @@ namespace WatchTorrent.Desktop.Views;
 public partial class DownloadsView : UserControl
 {
     private readonly Action<DownloadItem>? _openDownload;
+    private readonly Action? _openSearch;
 
     public DownloadsView()
     {
         InitializeComponent();
+        CardGrid.AddHandler(Button.ClickEvent, OnCardClicked);
+        SizeChanged += (_, _) => TorrentGrid.UpdateColumns(CardGrid, Bounds.Width, three: double.MaxValue, two: 880);
     }
 
-    public DownloadsView(DownloadsViewModel viewModel, Action<DownloadItem> openDownload) : this()
+    public DownloadsView(DownloadsViewModel viewModel, Action<DownloadItem> openDownload, Action openSearch) : this()
     {
         DataContext = viewModel;
         _openDownload = openDownload;
+        _openSearch = openSearch;
     }
 
-    private void OnDetailsClicked(object? sender, RoutedEventArgs e)
+    private void OnSearchClicked(object? sender, RoutedEventArgs e) => _openSearch?.Invoke();
+
+    private void OnCardClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: DownloadItem item })
+        if (e.Source is Button { Tag: DownloadItem item } button && button.Classes.Contains("download-card"))
         {
+            e.Handled = true;
             _openDownload?.Invoke(item);
         }
     }

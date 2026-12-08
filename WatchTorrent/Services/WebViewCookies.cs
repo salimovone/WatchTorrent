@@ -91,7 +91,7 @@ namespace WatchTorrent.Services
                 var intent = new Android.Content.Intent(Android.Content.Intent.ActionView, Android.Net.Uri.Parse($"market://details?id={package}"));
                 intent.SetPackage("com.android.vending");
                 intent.AddFlags(Android.Content.ActivityFlags.NewTask);
-                Platform.AppContext.StartActivity(intent);
+                Microsoft.Maui.ApplicationModel.Platform.AppContext.StartActivity(intent);
 
                 return Task.CompletedTask;
             }

@@ -14,6 +14,8 @@ public partial class SearchView : UserControl
     public SearchView()
     {
         InitializeComponent();
+        CardGrid.AddHandler(Button.ClickEvent, OnCardClicked);
+        SizeChanged += (_, _) => TorrentGrid.UpdateColumns(CardGrid, Bounds.Width);
     }
 
     public SearchView(SearchViewModel viewModel, Action<TorrentRow> openTorrent) : this()
@@ -25,11 +27,18 @@ public partial class SearchView : UserControl
 
     public void FocusSearch() => Dispatcher.UIThread.Post(() => SearchInput.Focus());
 
+    private void Search()
+    {
+        if (_viewModel?.HasQuery == true) _viewModel.SearchCommand.Execute(null);
+    }
+
+    private void OnSearchClicked(object? sender, RoutedEventArgs e) => Search();
+
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && _viewModel?.HasQuery == true)
+        if (e.Key == Key.Enter)
         {
-            _viewModel.SearchCommand.Execute(null);
+            Search();
             e.Handled = true;
         }
     }
@@ -46,8 +55,9 @@ public partial class SearchView : UserControl
 
     private void OnCardClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: TorrentRow row })
+        if (e.Source is Button { Tag: TorrentRow row })
         {
+            e.Handled = true;
             _openTorrent?.Invoke(row);
         }
     }

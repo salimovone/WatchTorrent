@@ -4,4 +4,6 @@
   <assembly fullname="SharpDX" preserve="all" />
   <assembly fullname="SharpDX.DXGI" preserve="all" />
   <assembly fullname="SharpDX.Direct3D11" preserve="all" />
+  <assembly fullname="WatchTorrent.AppCore" preserve="all" />
+  <assembly fullname="VoiceConnection" preserve="all" />
 </linker>

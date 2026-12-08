@@ -28,7 +28,7 @@ namespace WatchTorrent.Views
             try
             {
 #if ANDROID
-                if (Platform.CurrentActivity is not MainActivity activity) return;
+                if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not MainActivity activity) return;
                 var path = await activity.ChooseMovieFolderAsync();
 #elif WINDOWS
                 var picker = new Windows.Storage.Pickers.FolderPicker();

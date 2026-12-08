@@ -2,26 +2,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
              x:Class="WatchTorrent.Desktop.Views.VoiceCallView">
-  <ScrollViewer Padding="28,22,28,32">
-    <StackPanel MaxWidth="640" HorizontalAlignment="Left" Spacing="22">
+  <UserControl.Styles>
+    <Style Selector="Button.text.danger">
+      <Setter Property="Foreground" Value="{StaticResource LeechBrush}" />
+    </Style>
+    <Style Selector="Button.text.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource LeechBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="20,20,20,32" MaxWidth="640" Spacing="24">
       <TextBlock Text="{loc:Translate S211}" Classes="page-title" />
 
-      <Border Classes="card" Width="560">
+      <Border Classes="card">
         <StackPanel Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Ellipse x:Name="Indicator" Width="10" Height="10" VerticalAlignment="Center" Fill="#888888" />
-            <TextBlock x:Name="ConnectionState" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Ellipse x:Name="Indicator" Width="8" Height="8" VerticalAlignment="Center" Fill="#888888" />
+            <TextBlock x:Name="ConnectionState" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock x:Name="StatusLabel" TextWrapping="Wrap" Classes="muted" />
+          <TextBlock x:Name="StatusLabel" Classes="body" />
         </StackPanel>
       </Border>
 
-      <StackPanel Spacing="10" Width="560">
-        <Button x:Name="Offer" Content="{loc:Translate S182}" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CreateOffer" />
-        <Button x:Name="Pick" Content="{loc:Translate S067}" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenLink" />
-        <Button x:Name="Accept" Content="{loc:Translate S184}" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="AcceptOffer" />
-        <Button x:Name="Mic" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ToggleMic" />
-        <Button x:Name="Hangup" Content="{loc:Translate S172}" Classes="ghost" Foreground="{StaticResource LeechBrush}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="EndCall" />
+      <StackPanel Spacing="10">
+        <Button x:Name="Offer" Content="{loc:Translate S182}" Classes="primary" HorizontalAlignment="Stretch" Click="CreateOffer" />
+        <Button x:Name="Pick" Content="{loc:Translate S067}" Classes="ghost" HorizontalAlignment="Stretch" Click="OpenLink" />
+        <Button x:Name="Accept" Content="{loc:Translate S184}" Classes="primary" HorizontalAlignment="Stretch" Click="AcceptOffer" />
+        <Button x:Name="Mic" Classes="ghost" HorizontalAlignment="Stretch" Click="ToggleMic" />
+        <Button x:Name="Hangup" Content="{loc:Translate S172}" Classes="text danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="EndCall" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

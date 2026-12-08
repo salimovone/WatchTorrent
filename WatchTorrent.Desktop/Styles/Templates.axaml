@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
+                    xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia">
+  <!-- WatchTorrent 1.2.5 DesktopTorrentCardTemplate. The click bubbles to the hosting view (Tag = TorrentRow). -->
+  <DataTemplate x:Key="TorrentCardTemplate">
+    <Button Classes="card torrent-card" Margin="6" Tag="{Binding}">
+      <Grid ColumnDefinitions="78,*" ColumnSpacing="14">
+        <Border Width="78"
+                Height="114"
+                CornerRadius="8"
+                ClipToBounds="True"
+                Background="{StaticResource Surface2Brush}"
+                VerticalAlignment="Top">
+          <Panel>
+            <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_film.svg" Width="24" Height="24" Opacity="0.3" />
+            <controls:PosterImage TorrentName="{Binding FullName}" PosterWidth="300" />
+          </Panel>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}"
+                     ToolTip.Tip="{Binding FullName}"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     MaxLines="2"
+                     TextWrapping="Wrap"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Release}"
+                     FontSize="12"
+                     Foreground="{StaticResource TextMutedBrush}"
+                     MinHeight="16"
+                     MaxLines="1"
+                     TextTrimming="CharacterEllipsis" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <Border Classes="pill">
+              <TextBlock Text="{Binding Item.Size}" Classes="pill-text" />
+            </Border>
+            <Border Classes="pill">
+              <TextBlock Text="{Binding Item.AmountSeeders, Converter={StaticResource Seeders}}"
+                         FontSize="12"
+                         Foreground="{StaticResource SeedBrush}" />
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </Button>
+  </DataTemplate>
+</ResourceDictionary>

@@ -67,6 +67,7 @@ namespace WatchTorrent.ViewModels
         private static LibVLC? _sharedLibVLC;
         private static LibVLC? _sharedToneMappingLibVLC;
         private static LibVLC? _sharedHdrLibVLC;
+        private static LibVLC? _sharedSuperResolutionLibVLC;
 
         private readonly DownloadService _downloads;
         private readonly CancellationTokenSource _cancellation = new();
@@ -524,6 +525,8 @@ namespace WatchTorrent.ViewModels
             {
                 VideoOutput.ToneMapped => _sharedToneMappingLibVLC ??= new LibVLC(enableDebugLogs: false, BaseOptions.Concat(ToneMappingOptions).ToArray()),
                 VideoOutput.Hdr => _sharedHdrLibVLC ??= new LibVLC(enableDebugLogs: false, BaseOptions.Concat(HdrOptions).ToArray()),
+                // Desktop (Windows, D3D11 output): NVIDIA RTX Video Super Resolution, as in the MAUI WinUI build.
+                _ when AppHost.Current.UseNvidiaSuperResolution => _sharedSuperResolutionLibVLC ??= new LibVLC(enableDebugLogs: false, BaseOptions.Append("--d3d11-upscale-mode=super").ToArray()),
                 _ => _sharedLibVLC ??= new LibVLC(enableDebugLogs: false, BaseOptions)
             };
         }

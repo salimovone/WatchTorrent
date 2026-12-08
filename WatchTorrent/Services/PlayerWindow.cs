@@ -38,7 +38,7 @@ namespace WatchTorrent.Services
             IsActive = true;
 
 #if ANDROID
-            if (Platform.CurrentActivity is not { Window: { } window } activity)
+            if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { Window: { } window } activity)
             {
                 return;
             }
@@ -78,7 +78,7 @@ namespace WatchTorrent.Services
             IsActive = false;
 
 #if ANDROID
-            if (Platform.CurrentActivity is not { Window: { } window } activity)
+            if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { Window: { } window } activity)
             {
                 return;
             }
@@ -130,13 +130,13 @@ namespace WatchTorrent.Services
             get
             {
 #if ANDROID
-                if (Platform.CurrentActivity?.Window?.Attributes is { ScreenBrightness: >= 0 } attributes)
+                if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window?.Attributes is { ScreenBrightness: >= 0 } attributes)
                 {
                     return attributes.ScreenBrightness;
                 }
 
                 // Oyna uchun hali o'rnatilmagan — tizim sozlamasidan (0..255).
-                var resolver = Platform.AppContext.ContentResolver;
+                var resolver = Microsoft.Maui.ApplicationModel.Platform.AppContext.ContentResolver;
                 var system = Android.Provider.Settings.System.GetInt(resolver, Android.Provider.Settings.System.ScreenBrightness, 128);
 
                 return Math.Clamp(system / 255.0, 0, 1);
@@ -149,7 +149,7 @@ namespace WatchTorrent.Services
             set
             {
 #if ANDROID
-                if (Platform.CurrentActivity?.Window is { Attributes: { } attributes } window)
+                if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window is { Attributes: { } attributes } window)
                 {
                     // 0 ba'zi qurilmalarda ekranni butunlay o'chiradi.
                     attributes.ScreenBrightness = (float)Math.Clamp(value, 0.01, 1);
@@ -285,7 +285,7 @@ namespace WatchTorrent.Services
 #if ANDROID
         private static float? _brightnessBeforePictureInPicture;
 
-        private static AudioManager? Audio => Platform.AppContext.GetSystemService(Context.AudioService) as AudioManager;
+        private static AudioManager? Audio => Microsoft.Maui.ApplicationModel.Platform.AppContext.GetSystemService(Context.AudioService) as AudioManager;
 
         /// <summary>
         /// Dialog (audio, subtitr, tezlik tanlash...) ochilganda Android tizim panellarini ko'rsatadi va yopilgach
@@ -293,7 +293,7 @@ namespace WatchTorrent.Services
         /// </summary>
         public static void OnWindowFocusChanged(bool hasFocus)
         {
-            if (hasFocus && IsActive && Platform.CurrentActivity?.Window is { } window)
+            if (hasFocus && IsActive && Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window is { } window)
             {
                 HideSystemBars(window);
             }
@@ -309,7 +309,7 @@ namespace WatchTorrent.Services
         /// </summary>
         public static void OnPictureInPictureChanged(bool isActive)
         {
-            if (!IsActive || Platform.CurrentActivity?.Window is not { Attributes: { } attributes } window)
+            if (!IsActive || Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window is not { Attributes: { } attributes } window)
             {
                 return;
             }
@@ -346,7 +346,7 @@ namespace WatchTorrent.Services
 
         public static void RefreshAppLayout()
         {
-            if (IsActive || Platform.CurrentActivity is not { Window: { } window } activity) return;
+            if (IsActive || Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { Window: { } window } activity) return;
             window.DecorView.Post(() =>
             {
                 if (IsActive) return;

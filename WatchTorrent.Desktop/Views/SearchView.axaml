@@ -2,119 +2,87 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
              xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
+             xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
              x:Class="WatchTorrent.Desktop.Views.SearchView">
-  <Grid RowDefinitions="Auto,Auto,*">
-    <Grid Margin="28,22,28,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <TextBox x:Name="SearchInput"
-               Text="{Binding Query, Mode=TwoWay}"
-               Watermark="{loc:Translate S108}"
-               KeyDown="OnSearchKeyDown" />
+  <Grid RowDefinitions="Auto,Auto,*" MaxWidth="1440">
+    <Grid Margin="24,20,24,12" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <Border BorderBrush="{StaticResource WinGlassStrokeBrush}"
+              BorderThickness="1"
+              CornerRadius="8"
+              Background="{StaticResource WinSurfaceBrush}">
+        <TextBox x:Name="SearchInput"
+                 Classes="search"
+                 Text="{Binding Query, Mode=TwoWay}"
+                 Watermark="{loc:Translate S108}"
+                 KeyDown="OnSearchKeyDown">
+          <TextBox.InnerRightContent>
+            <Button Classes="icon" Width="32" Height="32" Padding="9" Margin="0,0,4,0" Click="OnSearchClicked">
+              <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_search.svg" Width="14" Height="14" Opacity="0.8" />
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
+      </Border>
       <Button Grid.Column="1"
               Content="{loc:Translate S142}"
               Classes="primary"
               IsEnabled="{Binding HasQuery}"
-              Command="{Binding SearchCommand}" />
+              Click="OnSearchClicked" />
     </Grid>
 
-    <Grid Grid.Row="1" Margin="28,0,28,12" ColumnDefinitions="*,Auto" IsVisible="{Binding HasResults}">
+    <Grid Grid.Row="1" Margin="24,0,24,10" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasResults}">
       <TextBlock Text="{Binding Summary}" Classes="muted" VerticalAlignment="Center" />
-      <ComboBox Grid.Column="1"
-                Width="190"
-                ItemsSource="{Binding SortOptions}"
-                SelectedItem="{Binding SelectedSort, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding Title}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
+      <controls:Dropdown Grid.Column="1"
+                         Width="174"
+                         Title="{loc:Translate S154}"
+                         ItemsSource="{Binding SortOptions}"
+                         SelectedItem="{Binding SelectedSort, Mode=TwoWay}" />
     </Grid>
 
     <ScrollViewer x:Name="ResultsScroll"
                   Grid.Row="2"
-                  Padding="24,0,24,24"
+                  HorizontalScrollBarVisibility="Disabled"
                   ScrollChanged="OnResultsScrollChanged">
-      <Panel>
-        <StackPanel Spacing="14">
-          <ItemsControl ItemsSource="{Binding Items}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <WrapPanel Orientation="Horizontal" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Button Click="OnCardClicked"
-                        Tag="{Binding}"
-                        Background="Transparent"
-                        Padding="0"
-                        Margin="0,0,14,14"
-                        CornerRadius="12"
-                        Cursor="Hand">
-                  <Border Classes="card" Width="350" Height="138" Padding="14">
-                    <Grid ColumnDefinitions="76,*" ColumnSpacing="14">
-                      <Border Width="76" Height="110" CornerRadius="8" ClipToBounds="True" Background="{StaticResource Surface2Brush}">
-                        <controls:PosterImage TorrentName="{Binding FullName}" PosterWidth="240" />
-                      </Border>
-                      <Grid Grid.Column="1" RowDefinitions="*,Auto,Auto" RowSpacing="6">
-                        <TextBlock Text="{Binding Title}"
-                                   FontWeight="SemiBold"
-                                   FontSize="14.5"
-                                   TextWrapping="Wrap"
-                                   MaxLines="2"
-                                   TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1"
-                                   Text="{Binding Release}"
-                                   Classes="muted"
-                                   IsVisible="{Binding Release, Converter={StaticResource StringNotEmpty}}"
-                                   TextTrimming="CharacterEllipsis" />
-                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                          <TextBlock Text="{Binding Item.Size}" Classes="muted" />
-                          <TextBlock Grid.Column="2"
-                                     Foreground="{StaticResource SeedBrush}"
-                                     FontWeight="SemiBold"
-                                     FontSize="12.5"
-                                     Text="{Binding Item.AmountSeeders, StringFormat='▲ {0:N0}'}" />
-                        </Grid>
-                      </Grid>
-                    </Grid>
-                  </Border>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-
-          <ProgressBar IsIndeterminate="True" Width="180" IsVisible="{Binding IsLoadingMore}" HorizontalAlignment="Center" />
-
-          <StackPanel IsVisible="{Binding HasMoreError}" Spacing="8">
-            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
-            <Button Content="{loc:Translate S235}" Classes="ghost" Command="{Binding RetryCommand}" HorizontalAlignment="Left" />
-          </StackPanel>
+      <StackPanel Margin="18,0,18,20">
+        <ItemsControl x:Name="CardGrid"
+                      ItemsSource="{Binding Items}"
+                      ItemTemplate="{StaticResource TorrentCardTemplate}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="2" VerticalAlignment="Top" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <StackPanel Margin="20,12,20,24" Spacing="8">
+          <controls:Spinner Width="28" Height="28" Thickness="3" Foreground="{StaticResource AccentBrush}"
+                            HorizontalAlignment="Center" IsVisible="{Binding IsLoadingMore}" />
+          <TextBlock Text="{Binding ErrorMessage}" Classes="body" IsVisible="{Binding HasMoreError}" />
+          <Button Content="{loc:Translate S235}" Classes="ghost" Command="{Binding RetryCommand}"
+                  HorizontalAlignment="Stretch" IsVisible="{Binding HasMoreError}" />
         </StackPanel>
-
-        <StackPanel IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0" Spacing="12">
-          <ProgressBar IsIndeterminate="True" Width="180" />
-          <TextBlock Text="{loc:Translate S141}" Classes="muted" HorizontalAlignment="Center" />
-        </StackPanel>
-
-        <StackPanel IsVisible="{Binding ShowHint}" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,16,0,0" Spacing="10">
-          <TextBlock Text="{loc:Translate S107}" Classes="section-title" />
-          <TextBlock Text="{loc:Translate S057}" Classes="muted" TextWrapping="Wrap" />
-          <Border Height="1" Background="{StaticResource StrokeBrush}" Margin="0,8" />
-          <TextBlock Text="{loc:Translate S106}" Classes="muted" TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel IsVisible="{Binding HasInitialError}" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,16,0,0" Spacing="12">
-          <TextBlock Text="{loc:Translate S144}" Classes="section-title" />
-          <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
-          <Button Content="{loc:Translate S139}" Classes="primary" Command="{Binding RetryCommand}" HorizontalAlignment="Left" />
-        </StackPanel>
-
-        <StackPanel IsVisible="{Binding IsEmpty}" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,16,0,0" Spacing="10">
-          <TextBlock Text="{loc:Translate S104}" Classes="section-title" />
-          <TextBlock Text="{loc:Translate S109}" Classes="muted" TextWrapping="Wrap" />
-        </StackPanel>
-      </Panel>
+      </StackPanel>
     </ScrollViewer>
+
+    <StackPanel Grid.Row="2" Margin="24,36" Spacing="12" IsVisible="{Binding IsBusy}" VerticalAlignment="Top" HorizontalAlignment="Center">
+      <controls:Spinner Width="28" Height="28" Thickness="3" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
+      <TextBlock Text="{loc:Translate S141}" Classes="body" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" Margin="24,32" Spacing="10" IsVisible="{Binding ShowHint}" VerticalAlignment="Top" MaxWidth="472">
+      <TextBlock Text="{loc:Translate S107}" Classes="section-title" />
+      <TextBlock Text="{loc:Translate S057}" Classes="body" />
+      <Border Classes="rule" Margin="0,14" />
+      <TextBlock Text="{loc:Translate S106}" Classes="body" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" Margin="24,32" Spacing="12" IsVisible="{Binding HasInitialError}" VerticalAlignment="Top" MaxWidth="472">
+      <TextBlock Text="{loc:Translate S144}" Classes="section-title" />
+      <TextBlock Text="{Binding ErrorMessage}" Classes="body" />
+      <Button Content="{loc:Translate S139}" Classes="primary" Command="{Binding RetryCommand}" HorizontalAlignment="Left" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" Margin="24,32" Spacing="10" IsVisible="{Binding IsEmpty}" VerticalAlignment="Top" MaxWidth="472">
+      <TextBlock Text="{loc:Translate S104}" Classes="section-title" />
+      <TextBlock Text="{loc:Translate S109}" Classes="body" />
+    </StackPanel>
   </Grid>
 </UserControl>

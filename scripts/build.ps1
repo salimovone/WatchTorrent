@@ -62,44 +62,66 @@ try {
     }
 
     $framework = switch -Regex ($Target) {
-        '^Windows(Installer)?$' { 'net10.0-windows10.0.19041.0' }
         'Android' { 'net10.0-android' }
         'iOSSimulator' { 'net10.0-ios' }
     }
     $workload = switch -Regex ($Target) {
-        '^Windows(Installer)?$' { 'maui-windows' }
         'Android' { 'maui-android' }
         'iOSSimulator' { 'maui-ios' }
     }
-    if ($Target -in @('Windows', 'WindowsInstaller') -and ![Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Windows)) { throw 'Windows packaging requires Windows.' }
+    if ($Target -in @('Windows', 'WindowsInstaller', 'DesktopWindows') -and ![Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Windows)) { throw 'Windows packaging requires Windows.' }
     if ($Target -eq 'iOSSimulator' -and ![Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX)) { throw 'iOS packaging requires macOS and Xcode.' }
 
-    if ($Target -in @('DesktopWindows', 'Linux', 'LinuxArm64')) {
+    # Windows and Linux are built from the Avalonia desktop app; MAUI is used only for Android and iOS.
+    if ($Target -in @('Windows', 'WindowsInstaller', 'DesktopWindows', 'Linux', 'LinuxArm64')) {
         $rid = switch ($Target) {
-            'DesktopWindows' { 'win-x64' }
             'Linux' { 'linux-x64' }
             'LinuxArm64' { 'linux-arm64' }
+            default { 'win-x64' }
         }
-        $output = Join-Path $repoRoot "artifacts/$($Target.ToLowerInvariant())"
-        if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
+        $output = switch ($Target) {
+            'WindowsInstaller' { Join-Path $repoRoot 'artifacts/windows-installer/payload' }
+            'DesktopWindows' { Join-Path $repoRoot 'artifacts/windows' }
+            default { Join-Path $repoRoot "artifacts/$($Target.ToLowerInvariant())" }
+        }
+        # Publish must not retain DLLs from a previous engine, UI framework or architecture.
+        if (Test-Path -LiteralPath $output) {
+            $resolved = [IO.Path]::GetFullPath($output)
+            $artifactRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts')) + [IO.Path]::DirectorySeparatorChar
+            if (!$resolved.StartsWith($artifactRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid artifact output path.' }
+            Remove-Item -LiteralPath $resolved -Recurse -Force
+        }
         $arguments = @('publish', 'WatchTorrent.Desktop/WatchTorrent.Desktop.csproj', '-c', $Configuration,
             '-r', $rid, '--self-contained', 'true', '-p:WatchTorrentTarget=net10.0', '--nologo', '-o', $output,
             "-bl:$repoRoot/artifacts/$Target.binlog")
+        if ($rid.StartsWith('win')) { $arguments += @('-p:DebugType=none', '-p:DebugSymbols=false') }
         if ($AllowMissingNative) { $arguments += '-p:AllowMissingNative=true' }
         New-Item -ItemType Directory -Force (Join-Path $repoRoot 'artifacts') | Out-Null
         Invoke-DotNet -Arguments $arguments
         Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $output
+
+        if ($rid.StartsWith('win')) {
+            if (!(Test-Path -LiteralPath (Join-Path $output 'WatchTorrent.exe'))) { throw 'Windows executable was not produced.' }
+            Copy-VisualCppRuntime -OutputDirectory $output
+        }
+        if ($Target -eq 'WindowsInstaller') {
+            $installerOutput = Split-Path -Parent $output
+            $appProject = [xml](Get-Content -LiteralPath 'WatchTorrent.Desktop/WatchTorrent.Desktop.csproj' -Raw)
+            $version = $appProject.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+            Invoke-DotNet -Arguments @('build', 'WatchTorrent.Installer/Bundle/WatchTorrentSetup.wixproj',
+                '-c', $Configuration, '--nologo', '--no-incremental', '-o', $installerOutput, "-p:WatchTorrentVersion=$version",
+                "-p:WatchTorrentPublishDir=$output")
+            if (!(Test-Path -LiteralPath (Join-Path $installerOutput "WatchTorrent-$version-windows-x64-setup.exe"))) {
+                throw 'WiX setup executable was not produced.'
+            }
+        }
         return
     }
     if ($RestoreWorkloads) {
         Invoke-DotNet -Arguments @('workload', 'install', $workload, '--skip-manifest-update')
     }
 
-    $output = if ($Target -eq 'WindowsInstaller') {
-        Join-Path $repoRoot 'artifacts/windows-installer/payload'
-    } else {
-        Join-Path $repoRoot "artifacts/$($Target.ToLowerInvariant())"
-    }
+    $output = Join-Path $repoRoot "artifacts/$($Target.ToLowerInvariant())"
     # Publish must not retain DLLs from a previous engine or architecture.
     if(Test-Path -LiteralPath $output) {
         $resolved=[IO.Path]::GetFullPath($output)
@@ -112,10 +134,6 @@ try {
         "-bl:$repoRoot/artifacts/$Target.binlog")
     New-Item -ItemType Directory -Force (Join-Path $repoRoot 'artifacts') | Out-Null
     switch -Regex ($Target) {
-        '^Windows(Installer)?$' {
-            $arguments += @('-r', 'win-x64', '-p:SelfContained=true', '-p:WindowsAppSDKSelfContained=true',
-                '-p:WindowsPackageType=None', '-p:PublishTrimmed=true', '-p:TrimMode=partial')
-        }
         'Android' {
             # A development-signed APK for installation/testing; store signing needs a release keystore.
             $arguments += @('-r', $AndroidRid, '-p:AndroidPackageFormats=apk', '-p:AcceptAndroidSdkLicenses=true')
@@ -130,23 +148,6 @@ try {
     Invoke-DotNet -Arguments $arguments
     Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $output
     switch -Regex ($Target) {
-        '^Windows(Installer)?$' {
-            if (!(Test-Path -LiteralPath (Join-Path $output 'WatchTorrent.exe'))) { throw 'Windows executable was not produced.' }
-            if ($Target -eq 'WindowsInstaller') {
-                Copy-VisualCppRuntime -OutputDirectory $output
-                $installerOutput = Split-Path -Parent $output
-                $appProject = [xml](Get-Content -LiteralPath 'WatchTorrent/WatchTorrent.csproj' -Raw)
-                $versionNode = $appProject.SelectSingleNode('/Project/PropertyGroup/Version')
-                if (!$versionNode) { $versionNode = $appProject.SelectSingleNode('/Project/PropertyGroup/ApplicationDisplayVersion') }
-                $version = $versionNode.InnerText
-                Invoke-DotNet -Arguments @('build', 'WatchTorrent.Installer/Bundle/WatchTorrentSetup.wixproj',
-                    '-c', $Configuration, '--nologo', '--no-incremental', '-o', $installerOutput, "-p:WatchTorrentVersion=$version",
-                    "-p:WatchTorrentPublishDir=$output")
-                if (!(Test-Path -LiteralPath (Join-Path $installerOutput "WatchTorrent-$version-windows-x64-setup.exe"))) {
-                    throw 'WiX setup executable was not produced.'
-                }
-            }
-        }
         'Android' {
             $signedApks = @(Get-ChildItem -LiteralPath $output -Filter '*-Signed.apk' -Recurse)
             if (!$signedApks.Count) { throw 'Installable signed APK was not produced.' }

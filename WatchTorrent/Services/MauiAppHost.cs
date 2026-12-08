@@ -50,8 +50,21 @@ internal sealed class MauiAppHost : IAppHost
     public Task<string?> ActionSheetAsync(string title, string cancel, string? destruction, params string[] buttons) =>
         Shell.Current.DisplayActionSheetAsync(title, cancel, destruction, buttons);
     public Task CopyTextAsync(string text) => Clipboard.Default.SetTextAsync(text);
-    public Task ShareTextAsync(string title, string text) =>
-        Share.Default.RequestAsync(new ShareTextRequest { Title = title, Text = text });
+    public async Task ShareTextAsync(string title, string text)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            await Clipboard.Default.SetTextAsync(text);
+        }
+        try
+        {
+            await Share.Default.RequestAsync(new ShareTextRequest { Title = title, Text = text });
+        }
+        catch when (OperatingSystem.IsWindows())
+        {
+            await AlertAsync(title, Core.Localization.AppText.Get("Taklif havolasi buferga nusxalandi:") + "\n\n" + text, "OK");
+        }
+    }
     public Task<bool> TryOpenUriAsync(Uri uri) => Launcher.Default.TryOpenAsync(uri);
     public Task OpenDownloadAsync(DownloadItem item) => DownloadLauncher.OpenAsync(item);
     public Task NavigateToDownloadsAsync() => Shell.Current.GoToAsync(Routes.Downloads);

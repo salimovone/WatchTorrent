@@ -9,56 +9,94 @@
         Height="800"
         MinWidth="760"
         MinHeight="540"
-        WindowStartupLocation="CenterScreen"
-        KeyDown="OnWindowKeyDown">
-  <Panel>
-    <Grid x:Name="ShellLayout" ColumnDefinitions="220,*">
-      <!-- Sidebar -->
-      <Border x:Name="Sidebar"
-              Background="{StaticResource SidebarBrush}"
-              BorderBrush="{StaticResource StrokeBrush}"
-              BorderThickness="0,0,1,0"
-              Padding="14,18">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="18">
-          <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,2,6,8">
-            <Image Source="avares://WatchTorrent/Assets/appicon.png" Width="28" Height="28" />
-            <TextBlock Text="WatchTorrent" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+        WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <SolidColorBrush x:Key="NavIndicatorBrush" Color="#B6FF2E" />
+  </Window.Resources>
+  <Grid x:Name="RootGrid" RowDefinitions="Auto,*">
+    <!-- Custom title bar (Windows): 32px, app title, back arrow on detail pages -->
+    <Panel x:Name="TitleBar" Height="32" IsVisible="False">
+      <Border Background="#121417" IsHitTestVisible="False" />
+      <Button x:Name="TitleBackButton"
+                IsVisible="False"
+                Width="40"
+                Height="32"
+                Padding="12,8"
+                Background="Transparent"
+                BorderThickness="0"
+                CornerRadius="0"
+                HorizontalAlignment="Left"
+                Click="OnTitleBackClicked"
+                ToolTip.Tip="{loc:Translate S122}">
+          <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_back.svg" Width="16" Height="16" />
+        </Button>
+      <TextBlock x:Name="TitleText"
+                   Text="WatchTorrent"
+                   FontSize="12"
+                   Margin="48,0,0,0"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False" />
+    </Panel>
+
+    <Grid x:Name="ShellLayout" Grid.Row="1" ColumnDefinitions="220,*">
+      <!-- Sidebar (WinUI NavigationView look) -->
+      <Border x:Name="Sidebar" Background="{StaticResource WinSidebarBrush}">
+        <StackPanel>
+          <StackPanel Margin="20,20,20,14">
+            <TextBlock Text="WatchTorrent"
+                       FontSize="18"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,14" />
+            <Border Height="1" Background="#28FFFFFF" />
           </StackPanel>
 
-          <StackPanel Grid.Row="1" Spacing="4">
-            <Button x:Name="NavDiscover" Classes="nav active" Click="OnNavDiscover">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_home.svg" Width="18" Height="18" />
+          <Button x:Name="NavDiscover" Classes="nav active" Click="OnNavDiscover">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Classes="indicator" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource NavIndicatorBrush}" HorizontalAlignment="Left" />
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="20,0,0,0" Grid.ColumnSpan="2">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_home.svg" Width="16" Height="16" />
                 <TextBlock Text="{loc:Translate S077}" VerticalAlignment="Center" />
               </StackPanel>
-            </Button>
-            <Button x:Name="NavSearch" Classes="nav" Click="OnNavSearch">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_search.svg" Width="18" Height="18" />
+            </Grid>
+          </Button>
+          <Button x:Name="NavSearch" Classes="nav" Click="OnNavSearch">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Classes="indicator" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource NavIndicatorBrush}" HorizontalAlignment="Left" />
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="20,0,0,0" Grid.ColumnSpan="2">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_search.svg" Width="16" Height="16" />
                 <TextBlock Text="{loc:Translate S143}" VerticalAlignment="Center" />
               </StackPanel>
-            </Button>
-            <Button x:Name="NavConnection" Classes="nav" Click="OnNavConnection">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_connection.svg" Width="18" Height="18" />
+            </Grid>
+          </Button>
+          <Button x:Name="NavConnection" Classes="nav" Click="OnNavConnection">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Classes="indicator" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource NavIndicatorBrush}" HorizontalAlignment="Left" />
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="20,0,0,0" Grid.ColumnSpan="2">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_connection.svg" Width="16" Height="16" />
                 <TextBlock x:Name="ConnectionNavText" Text="{loc:Translate S211}" VerticalAlignment="Center" />
               </StackPanel>
-            </Button>
-            <Button x:Name="NavDownloads" Classes="nav" Click="OnNavDownloads">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_downloads.svg" Width="18" Height="18" />
+            </Grid>
+          </Button>
+          <Button x:Name="NavDownloads" Classes="nav" Click="OnNavDownloads">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Classes="indicator" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource NavIndicatorBrush}" HorizontalAlignment="Left" />
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="20,0,0,0" Grid.ColumnSpan="2">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_downloads.svg" Width="16" Height="16" />
                 <TextBlock Text="{loc:Translate S247}" VerticalAlignment="Center" />
               </StackPanel>
-            </Button>
-          </StackPanel>
-
-          <Button x:Name="NavSettings" Grid.Row="2" Classes="nav" Click="OnNavSettings">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_settings.svg" Width="18" Height="18" />
-              <TextBlock Text="{loc:Translate S163}" VerticalAlignment="Center" />
-            </StackPanel>
+            </Grid>
           </Button>
-        </Grid>
+          <Button x:Name="NavSettings" Classes="nav" Click="OnNavSettings">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Classes="indicator" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource NavIndicatorBrush}" HorizontalAlignment="Left" />
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="20,0,0,0" Grid.ColumnSpan="2">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_settings.svg" Width="16" Height="16" />
+                <TextBlock Text="{loc:Translate S163}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </Button>
+        </StackPanel>
       </Border>
 
       <!-- Main content -->
@@ -66,6 +104,6 @@
     </Grid>
 
     <!-- Full-window player host -->
-    <ContentControl x:Name="PlayerHost" IsVisible="False" />
-  </Panel>
+    <ContentControl x:Name="PlayerHost" Grid.Row="1" IsVisible="False" />
+  </Grid>
 </Window>

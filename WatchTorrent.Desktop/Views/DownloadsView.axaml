@@ -1,22 +1,32 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
+             xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
+             xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
              x:Name="Root"
              x:Class="WatchTorrent.Desktop.Views.DownloadsView">
-  <Grid RowDefinitions="Auto,*">
-    <StackPanel Margin="28,22,28,14" Spacing="8">
+  <UserControl.Styles>
+    <Style Selector="ProgressBar.complete">
+      <Setter Property="Foreground" Value="{StaticResource SeedBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*" MaxWidth="1440">
+    <StackPanel Margin="24,20,24,14" Spacing="8">
       <TextBlock Text="{loc:Translate S247}" Classes="page-title" />
-      <TextBlock Text="{Binding EngineStatus}"
-                 Classes="muted"
-                 IsVisible="{Binding EngineStatus, Converter={StaticResource StringNotEmpty}}" />
+      <TextBlock Text="{Binding EngineStatus}" Classes="muted" MinHeight="18" />
       <ItemsControl ItemsSource="{Binding PartnerDownloads}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Classes="card" Margin="0,6,0,0">
-              <StackPanel Spacing="6">
-                <TextBlock Text="{Binding Percent, StringFormat='Sherigingizning yuklamasi · {0}%'}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                <ProgressBar Value="{Binding Fraction}" Maximum="1" Height="6" Foreground="{StaticResource AccentBrush}" />
+            <Border Classes="card">
+              <StackPanel Spacing="5">
+                <TextBlock Text="{Binding Percent, StringFormat='Sherigingizning yuklamasi · {0}%'}" Foreground="{StaticResource AccentBrush}" FontSize="15" />
+                <TextBlock Text="{Binding Title}" FontSize="15" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Value="{Binding Fraction}" Maximum="1" />
               </StackPanel>
             </Border>
           </DataTemplate>
@@ -24,79 +34,75 @@
       </ItemsControl>
     </StackPanel>
 
-    <ScrollViewer Grid.Row="1" Padding="24,0,24,24">
-      <Panel>
-        <ItemsControl ItemsSource="{Binding Items}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Classes="card" Width="440" Margin="0,0,16,16">
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="CardGrid" Margin="16,0,16,20" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="1" VerticalAlignment="Top" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Panel Margin="8,0,8,16">
+              <Button Classes="card download-card" Padding="16" Tag="{Binding}" VerticalAlignment="Top">
                 <StackPanel Spacing="12">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                    <Button Click="OnDetailsClicked" Tag="{Binding}" Background="Transparent" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Cursor="Hand">
-                      <StackPanel Spacing="4">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{loc:Translate S012}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
-                      </StackPanel>
-                    </Button>
+                  <Grid ColumnDefinitions="*,44" ColumnSpacing="8">
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{loc:Translate S012}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
+                    </StackPanel>
                     <Button Grid.Column="1"
-                            Content="✕"
-                            Classes="ghost"
-                            Padding="10,6"
+                            Classes="icon"
+                            Padding="10"
+                            VerticalAlignment="Top"
                             ToolTip.Tip="{loc:Translate S114}"
                             Command="{Binding #Root.DataContext.RemoveCommand}"
                             CommandParameter="{Binding}"
-                            IsEnabled="{Binding CanInteract}" />
+                            IsEnabled="{Binding CanInteract}">
+                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_delete.svg" Width="24" Height="24" />
+                    </Button>
                   </Grid>
-
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <TextBlock Text="{Binding StatusText}" Classes="muted" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
                   </Grid>
-
-                  <ProgressBar Value="{Binding Progress}" Maximum="1" Height="6" Foreground="{StaticResource AccentBrush}" />
-
-                  <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding SizeText}" Classes="muted" />
-                    <TextBlock Text="{Binding TransferText}" Classes="muted" IsVisible="{Binding IsRunning}" />
-                  </StackPanel>
-
-                  <WrapPanel Orientation="Horizontal">
+                  <ProgressBar Value="{Binding Progress}" Maximum="1" Classes.complete="{Binding IsComplete}" />
+                  <TextBlock Text="{Binding SizeText}" Classes="muted" />
+                  <controls:Spinner Width="24" Height="24" Thickness="3" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Left" IsVisible="{Binding IsBusy}" />
+                  <TextBlock Text="{Binding TransferText}" Classes="muted" IsVisible="{Binding IsRunning}" />
+                  <WrapPanel>
                     <Button Content="{loc:Translate S195}"
                             Classes="primary"
-                            Margin="0,0,8,6"
+                            FontSize="13"
+                            Margin="0,0,8,0"
                             Command="{Binding #Root.DataContext.WatchCommand}"
-                            CommandParameter="{Binding}"
-                            IsEnabled="{Binding CanInteract}" />
+                            CommandParameter="{Binding}" />
                     <Button Content="{Binding ToggleText}"
-                            Classes="ghost"
-                            Margin="0,0,8,6"
-                            Command="{Binding #Root.DataContext.ToggleCommand}"
-                            CommandParameter="{Binding}"
+                            Classes="ghost small"
+                            Margin="0,0,8,0"
                             IsVisible="{Binding CanToggle}"
-                            IsEnabled="{Binding CanInteract}" />
-                    <Button Content="{loc:Translate S113}"
-                            Classes="ghost"
-                            Margin="0,0,8,6"
+                            IsEnabled="{Binding CanInteract}"
+                            Command="{Binding #Root.DataContext.ToggleCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Content="{loc:Translate S051}"
+                            Classes="ghost small"
+                            IsVisible="{Binding IsComplete}"
                             Command="{Binding #Root.DataContext.OpenCommand}"
-                            CommandParameter="{Binding}"
-                            IsEnabled="{Binding CanInteract}" />
+                            CommandParameter="{Binding}" />
                   </WrapPanel>
                 </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <StackPanel IsVisible="{Binding IsEmpty}" MaxWidth="460" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,16,0,0" Spacing="8">
-          <TextBlock Text="{loc:Translate S247}" Classes="section-title" />
-          <TextBlock Text="{loc:Translate S250}" Classes="muted" TextWrapping="Wrap" />
-        </StackPanel>
-      </Panel>
+              </Button>
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </ScrollViewer>
+
+    <StackPanel Grid.Row="1" Margin="20,24" Spacing="14" IsVisible="{Binding IsEmpty}" VerticalAlignment="Top" MaxWidth="440">
+      <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_downloads.svg" Width="32" Height="32" Opacity="0.5" HorizontalAlignment="Left" Margin="0,0,0,8" />
+      <TextBlock Text="{loc:Translate S018}" Classes="section-title" />
+      <TextBlock Text="{loc:Translate S056}" Classes="body" />
+      <Button Content="{loc:Translate S053}" Classes="ghost" HorizontalAlignment="Left" Margin="0,6,0,0" Click="OnSearchClicked" />
+    </StackPanel>
   </Grid>
 </UserControl>

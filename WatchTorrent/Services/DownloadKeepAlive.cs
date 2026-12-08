@@ -68,12 +68,12 @@ namespace WatchTorrent.Services
             {
                 if (!_isRunning)
                 {
-                    DownloadForegroundService.Start(Platform.AppContext, title, text, progress);
+                    DownloadForegroundService.Start(Microsoft.Maui.ApplicationModel.Platform.AppContext, title, text, progress);
                     _ = RequestNotificationPermissionAsync();
                 }
                 else
                 {
-                    DownloadForegroundService.UpdateNotification(Platform.AppContext, title, text, progress);
+                    DownloadForegroundService.UpdateNotification(Microsoft.Maui.ApplicationModel.Platform.AppContext, title, text, progress);
                 }
 
                 _isRunning = true;
@@ -98,7 +98,7 @@ namespace WatchTorrent.Services
             _isRunning = false;
 
 #if ANDROID
-            DownloadForegroundService.Stop(Platform.AppContext);
+            DownloadForegroundService.Stop(Microsoft.Maui.ApplicationModel.Platform.AppContext);
 #elif WINDOWS
             SetThreadExecutionState(EsContinuous);
 #endif

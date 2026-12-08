@@ -29,7 +29,7 @@ namespace WatchTorrent.Services
 
             try
             {
-                var display = (Platform.AppContext.GetSystemService(Context.DisplayService) as DisplayManager)?.GetDisplay(0);
+                var display = (Microsoft.Maui.ApplicationModel.Platform.AppContext.GetSystemService(Context.DisplayService) as DisplayManager)?.GetDisplay(0);
 #pragma warning disable CA1422 // Android 14+ da Display.Mode orqali, lekin eski API ham ishlaydi
                 return display?.GetHdrCapabilities()?.GetSupportedHdrTypes() is { Length: > 0 };
 #pragma warning restore CA1422

@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,11 +27,14 @@ public partial class MainWindow : Window, ILocalized
     private UserControl _activeRootView;
     private TorrentDetailView? _detailView;
     private PlayerView? _playerView;
-    private WindowState _stateBeforeFullscreen = WindowState.Normal;
+    private readonly PlayerWindowController _playerWindow;
 
     public MainWindow()
     {
         InitializeComponent();
+        _playerWindow = new PlayerWindowController(this, visible => TitleBar.IsVisible = OperatingSystem.IsWindows() && visible);
+        AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnWindowKeyUp, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _services = null!;
         _coordinator = null!;
         _discoverView = null!;
@@ -49,6 +55,7 @@ public partial class MainWindow : Window, ILocalized
         _discoverView = new DiscoverView(
             services.GetRequiredService<DiscoverViewModel>(),
             OpenSearch,
+            NavigateToDownloads,
             row => OpenTorrentDetail(row.Item, null));
         _searchView = new SearchView(
             services.GetRequiredService<SearchViewModel>(),
@@ -57,12 +64,14 @@ public partial class MainWindow : Window, ILocalized
         _voiceCallView.Bind(_coordinator.Call);
         _downloadsView = new DownloadsView(
             services.GetRequiredService<DownloadsViewModel>(),
-            item => OpenTorrentDetail(null, item));
+            item => OpenTorrentDetail(null, item),
+            OpenSearch);
         _settingsView = new SettingsView(services.GetRequiredService<SettingsViewModel>());
 
         _activeRootView = _discoverView;
         ContentHost.Content = _discoverView;
         UpdateConnectionTitle();
+        ConfigureChrome();
 
         Opened += async (_, _) =>
         {
@@ -75,10 +84,45 @@ public partial class MainWindow : Window, ILocalized
         };
     }
 
+    /// <summary>Windows: translucent (Mica) window with a 32px custom title bar, as in WatchTorrent 1.2.5.</summary>
+    private void ConfigureChrome()
+    {
+        if (Application.Current?.PlatformSettings?.GetColorValues() is { } colors)
+        {
+            // WinUI drew the selection pill and the focused text-box underline in the Windows accent colour.
+            Resources["NavIndicatorBrush"] = new SolidColorBrush(colors.AccentColor1);
+            Resources["TextControlBorderBrushFocused"] = new SolidColorBrush(colors.AccentColor1);
+        }
+
+        if (!OperatingSystem.IsWindows()) return;
+
+        ExtendClientAreaToDecorationsHint = true;
+        ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.PreferSystemChrome;
+        ExtendClientAreaTitleBarHeightHint = 32;
+        TitleBar.IsVisible = true;
+        // Mica keeps text crisp; Avalonia's AcrylicBlur dims the whole client area. Without it the window stays solid.
+        TransparencyLevelHint = [WindowTransparencyLevel.Mica];
+        Background = (IBrush)this.FindResource("WinBgBrush")!;
+        Opened += (_, _) =>
+        {
+            if (ActualTransparencyLevel == WindowTransparencyLevel.None)
+            {
+                Background = (IBrush)this.FindResource("BgBrush")!;
+            }
+        };
+    }
+
     void ILocalized.LanguageChanged() => UpdateConnectionTitle();
 
-    private void UpdateConnectionTitle() =>
+    private void UpdateConnectionTitle()
+    {
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateConnectionTitle);
+            return;
+        }
         ConnectionNavText.Text = _coordinator.Call.Connected ? L.Get("Ulangan") : L.Get("Ulanish");
+    }
 
     public void UpdateDownloadsStatus(IReadOnlyCollection<DownloadItem> items) { }
 
@@ -95,11 +139,13 @@ public partial class MainWindow : Window, ILocalized
         var vm = _services.GetRequiredService<TorrentDetailViewModel>();
         _detailView = new TorrentDetailView(vm, item, download, CloseDetail);
         ContentHost.Content = _detailView;
+        TitleBackButton.IsVisible = true;
     }
 
     private void CloseDetail()
     {
         _detailView = null;
+        TitleBackButton.IsVisible = false;
         ContentHost.Content = _activeRootView;
         if (_activeRootView == _discoverView) SetActiveNav(NavDiscover);
         else if (_activeRootView == _searchView) SetActiveNav(NavSearch);
@@ -109,6 +155,7 @@ public partial class MainWindow : Window, ILocalized
     private void SwitchRoot(UserControl view, Button navButton)
     {
         _detailView = null;
+        TitleBackButton.IsVisible = false;
         _activeRootView = view;
         ContentHost.Content = view;
         SetActiveNav(navButton);
@@ -179,7 +226,7 @@ public partial class MainWindow : Window, ILocalized
     {
         await LeavePlayerIfOpenAsync();
         var vm = _services.GetRequiredService<PlayerViewModel>();
-        _playerView = new PlayerView(vm, _coordinator, query, SetFullscreen, async () =>
+        _playerView = new PlayerView(vm, _coordinator, query, _playerWindow, async () =>
         {
             _playerView = null;
             PlayerHost.Content = null;
@@ -193,25 +240,25 @@ public partial class MainWindow : Window, ILocalized
         _playerView.Focus();
     }
 
-    private void SetFullscreen(bool fullscreen)
-    {
-        if (fullscreen)
-        {
-            _stateBeforeFullscreen = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState;
-            WindowState = WindowState.FullScreen;
-        }
-        else
-        {
-            WindowState = _stateBeforeFullscreen;
-        }
-    }
-
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if (_playerView != null && PlayerHost.IsVisible && _playerView.HandleKeyDown(e))
         {
             e.Handled = true;
         }
+    }
+
+    private void OnWindowKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (_playerView != null && PlayerHost.IsVisible && _playerView.HandleKeyUp(e))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnTitleBackClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_detailView != null) CloseDetail();
     }
 
     private void OnNavDiscover(object? sender, RoutedEventArgs e) => SwitchRoot(_discoverView, NavDiscover);

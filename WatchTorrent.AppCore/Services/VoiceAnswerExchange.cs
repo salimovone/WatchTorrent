@@ -86,14 +86,17 @@ internal static class VoiceAnswerExchange
             {
                 while (true)
                 {
-                    await Task.Delay(5000, race.Token);
+                    await Task.Delay(2500, race.Token);
                     try
                     {
-                        var body = await Http.GetStringAsync(Topic(id) + "/json?poll=1&since=latest", race.Token);
+                        var body = await Http.GetStringAsync(Topic(id) + "/json?poll=1&since=10m", race.Token);
                         if (string.IsNullOrWhiteSpace(body) || body.Length > Limit) continue;
-                        using var message = JsonDocument.Parse(body.Trim());
-                        var answer = await DecodeMessageAsync(message.RootElement, key, id, "answer", race.Token);
-                        if (answer != null) { result.TrySetResult(answer); return; }
+                        foreach (var line in body.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            using var message = JsonDocument.Parse(line);
+                            var answer = await DecodeMessageAsync(message.RootElement, key, id, "answer", race.Token);
+                            if (answer != null) { result.TrySetResult(answer); return; }
+                        }
                     }
                     catch (Exception ex) when (!race.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or JsonException or FormatException or KeyNotFoundException or InvalidOperationException) { }
                 }

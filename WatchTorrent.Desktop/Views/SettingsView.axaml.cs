@@ -30,7 +30,7 @@ public partial class SettingsView : UserControl
             var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
                 AllowMultiple = false,
-                Title = L.Get("S115")
+                Title = L.Get("S131")
             });
             var localPath = folders.FirstOrDefault()?.TryGetLocalPath();
             if (!string.IsNullOrWhiteSpace(localPath))

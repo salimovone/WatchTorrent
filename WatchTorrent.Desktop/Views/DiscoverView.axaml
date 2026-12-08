@@ -4,115 +4,71 @@
              xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
              xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
              x:Class="WatchTorrent.Desktop.Views.DiscoverView">
-  <Grid RowDefinitions="Auto,*">
-    <Grid Margin="28,22,28,16" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+  <Grid RowDefinitions="Auto,*" MaxWidth="1440">
+    <!-- Toolbar header -->
+    <Grid Margin="24,20,24,14" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
       <TextBlock Text="{loc:Translate S077}" Classes="page-title" VerticalAlignment="Center" />
-      <ComboBox Grid.Column="1"
-                Width="220"
-                ItemsSource="{Binding Categories}"
-                SelectedItem="{Binding SelectedCategory, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding Title}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <ComboBox Grid.Column="2"
-                Width="140"
-                IsVisible="{Binding ShowRanges}"
-                ItemsSource="{Binding Ranges}"
-                SelectedItem="{Binding SelectedRange, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding Title}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
+      <controls:Dropdown Grid.Column="1"
+                         Width="220"
+                         Title="{loc:Translate S194}"
+                         ItemsSource="{Binding Categories}"
+                         SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
+      <controls:Dropdown Grid.Column="2"
+                         Width="140"
+                         Title="{loc:Translate S033}"
+                         IsVisible="{Binding ShowRanges}"
+                         ItemsSource="{Binding Ranges}"
+                         SelectedItem="{Binding SelectedRange, Mode=TwoWay}" />
       <Button Grid.Column="3"
               Content="{loc:Translate Refresh}"
               Classes="ghost"
+              Height="48"
               Command="{Binding RefreshCommand}"
               VerticalAlignment="Center" />
       <Button Grid.Column="4"
-              Classes="ghost"
-              Padding="12,10"
+              Classes="glass-icon"
               ToolTip.Tip="{loc:Translate S142}"
               Click="OnSearchClicked">
-        <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_search.svg" Width="18" Height="18" />
+        <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_search.svg" Width="24" Height="24" />
       </Button>
     </Grid>
 
-    <ScrollViewer Grid.Row="1" Padding="24,0,24,24">
-      <Panel>
-        <ItemsControl ItemsSource="{Binding Items}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Button Click="OnCardClicked"
-                      Tag="{Binding}"
-                      Background="Transparent"
-                      Padding="0"
-                      Margin="0,0,14,14"
-                      CornerRadius="12"
-                      Cursor="Hand">
-                <Border Classes="card" Width="350" Height="138" Padding="14">
-                  <Grid ColumnDefinitions="76,*" ColumnSpacing="14">
-                    <Border Width="76" Height="110" CornerRadius="8" ClipToBounds="True" Background="{StaticResource Surface2Brush}">
-                      <controls:PosterImage TorrentName="{Binding FullName}" PosterWidth="240" />
-                    </Border>
-                    <Grid Grid.Column="1" RowDefinitions="*,Auto,Auto" RowSpacing="6">
-                      <TextBlock Text="{Binding Title}"
-                                 FontWeight="SemiBold"
-                                 FontSize="14.5"
-                                 TextWrapping="Wrap"
-                                 MaxLines="2"
-                                 TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Row="1"
-                                 Text="{Binding Release}"
-                                 Classes="muted"
-                                 IsVisible="{Binding Release, Converter={StaticResource StringNotEmpty}}"
-                                 TextTrimming="CharacterEllipsis" />
-                      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                        <TextBlock Text="{Binding Item.Size}" Classes="muted" />
-                        <TextBlock Grid.Column="2"
-                                   Foreground="{StaticResource SeedBrush}"
-                                   FontWeight="SemiBold"
-                                   FontSize="12.5"
-                                   Text="{Binding Item.AmountSeeders, StringFormat='▲ {0:N0}'}" />
-                      </Grid>
-                    </Grid>
-                  </Grid>
-                </Border>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+    <!-- Responsive card grid -->
+    <ScrollViewer x:Name="GridScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="CardGrid"
+                    Margin="18,0,18,20"
+                    ItemsSource="{Binding Items}"
+                    ItemTemplate="{StaticResource TorrentCardTemplate}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2" VerticalAlignment="Top" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </ScrollViewer>
 
-        <StackPanel IsVisible="{Binding IsBusy}"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Top"
-                    Margin="0,48,0,0"
-                    Spacing="12">
-          <ProgressBar IsIndeterminate="True" Width="180" />
-          <TextBlock Text="{loc:Translate S141}" Classes="muted" HorizontalAlignment="Center" />
-        </StackPanel>
-
-        <Border Classes="card"
-                IsVisible="{Binding HasError}"
-                MaxWidth="520"
-                HorizontalAlignment="Left"
+    <StackPanel Grid.Row="1"
+                Margin="24"
+                Spacing="12"
+                IsVisible="{Binding IsBusy}"
                 VerticalAlignment="Top"
-                Margin="0,16,0,0">
-          <StackPanel Spacing="12">
-            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Classes="muted" />
-            <Button Content="{loc:Translate S139}" Classes="primary" Command="{Binding RefreshCommand}" HorizontalAlignment="Left" />
-          </StackPanel>
-        </Border>
-      </Panel>
+                HorizontalAlignment="Center">
+      <controls:Spinner Width="28" Height="28" Thickness="3" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
+      <TextBlock Text="{loc:Translate S148}" Classes="body" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding HasError}">
+      <StackPanel Margin="24,32" Spacing="12" MaxWidth="460" HorizontalAlignment="Center">
+        <TextBlock Text="{loc:Translate S150}" Classes="section-title" />
+        <TextBlock Text="{Binding ErrorMessage}" Classes="body" />
+        <Button Content="{loc:Translate S140}" Classes="primary" Command="{Binding RefreshCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+        <Border Classes="rule" Margin="0,12" />
+        <TextBlock Text="{loc:Translate S153}" Classes="body" />
+        <WrapPanel>
+          <Button Content="{loc:Translate S250}" Classes="text" Click="OnDownloadsClicked" />
+          <Button Content="{loc:Translate S142}" Classes="text" Click="OnSearchClicked" />
+        </WrapPanel>
+      </StackPanel>
     </ScrollViewer>
   </Grid>
 </UserControl>

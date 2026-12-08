@@ -4,8 +4,15 @@
              x:Class="WatchTorrent.Desktop.App"
              RequestedThemeVariant="Dark">
   <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://WatchTorrent/Styles/Templates.axaml" />
+      </ResourceDictionary.MergedDictionaries>
     <conv:InvertBoolConverter x:Key="InvertBool" />
     <conv:StringNotEmptyConverter x:Key="StringNotEmpty" />
+    <conv:IconPathConverter x:Key="IconPath" />
+    <conv:SeedersConverter x:Key="Seeders" />
+    </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />

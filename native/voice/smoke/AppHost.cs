@@ -8,6 +8,19 @@ internal static class MainThread
     public static void BeginInvokeOnMainThread(Action action) => queue.Add(action);
 }
 
+namespace WatchTorrent.Platform
+{
+    public static class AppHost
+    {
+        public static SerialHost Current { get; } = new();
+    }
+
+    public sealed class SerialHost
+    {
+        public void BeginInvokeOnMainThread(Action action) => MainThread.BeginInvokeOnMainThread(action);
+    }
+}
+
 namespace WatchTorrent.Services
 {
     // Movie playback is outside this voice probe; these DTOs only satisfy linked peer signatures.

@@ -1,8 +1,8 @@
 # WatchTorrent
 
-WatchTorrent is a BitTorrent video player for **Windows** and **Android**. It uses libtorrent for downloads and VLC for playback. Each platform has its own interface: the desktop app is built for a large window, keyboard, and mouse, and the Android app is built for touch.
+WatchTorrent is a BitTorrent video player for **Windows**, **Linux**, and **Android**. It uses libtorrent for downloads and VLC for playback. Each platform has its own interface: the desktop app (Avalonia UI, shared by Windows and Linux) is built for a large window, keyboard, and mouse, and the Android app (.NET MAUI) is built for touch.
 
-Download the **Windows x64** installer or the **Android** APK from [GitHub Releases](https://github.com/salimovone/WatchTorrent/releases).
+Download the **Windows x64** installer, the **Linux x64** tarball, or the **Android** APK from [GitHub Releases](https://github.com/salimovone/WatchTorrent/releases).
 
 ## Features
 
@@ -81,12 +81,14 @@ Install the **Desktop development with C++** workload for Visual Studio 2026, in
 ```powershell
 ./scripts/build-native.ps1 -Target Windows
 ./scripts/build-voice.ps1 -Target Windows
-./scripts/build.ps1 -Target Windows -RestoreWorkloads
+./scripts/build.ps1 -Target Windows
 ```
 
 Run `WatchTorrent.exe` from `artifacts/windows/`.
 
 The installer uses WiX Toolset v7, which requires accepting the [OSMF EULA](https://wixtoolset.org/osmf/); acceptance is recorded in `WatchTorrent.Installer/Installer.props` (`AcceptEula`). To create the Windows setup executable with WiX, run `./scripts/build.ps1 -Target WindowsInstaller`. The script publishes the app and bundles its runtime and native libraries into the installer in `artifacts/windows-installer/`.
+
+The installer is per-user (`%LOCALAPPDATA%\Programs\WatchTorrent`) and keeps the same WiX `UpgradeCode`, so a newer setup replaces the previous version in place. On the first start after upgrading from a 1.2.x (MAUI/WinUI) build, the Avalonia app copies the old transfers, page cache and settings into `%LOCALAPPDATA%\WatchTorrent` once.
 
 ### Android
 
@@ -127,7 +129,9 @@ I don’t have a Mac to build and test Apple releases. If you have a Mac and Xco
 
 | Path | Responsibility |
 | --- | --- |
-| [WatchTorrent](WatchTorrent/) | .NET MAUI interface, LibVLCSharp player, downloads, and synchronized playback |
+| [WatchTorrent.Desktop](WatchTorrent.Desktop/) | Avalonia desktop interface for Windows and Linux, LibVLCSharp player |
+| [WatchTorrent](WatchTorrent/) | .NET MAUI interface for Android (and iOS), LibVLCSharp player |
+| [WatchTorrent.AppCore](WatchTorrent.AppCore/) | Shared app services: downloads, settings, synchronized playback, voice signaling |
 | [WatchTorrent.Core](WatchTorrent.Core/) | Torrent models, magnet parsing, engine contracts, and localization resources |
 | [WatchTorrent.Libtorrent](WatchTorrent.Libtorrent/) and [native](native/) | Managed torrent adapter and C++ bridge to libtorrent-rasterbar |
 | [TorrentReader](TorrentReader/) | Torrent discovery, search, and details |

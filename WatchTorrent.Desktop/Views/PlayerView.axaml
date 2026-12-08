@@ -1,210 +1,402 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:WatchTorrent.Desktop.Localization"
+             xmlns:controls="clr-namespace:WatchTorrent.Desktop.Controls"
              xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
              xmlns:svg="clr-namespace:Avalonia.Svg.Skia;assembly=Svg.Controls.Skia.Avalonia"
              x:Class="WatchTorrent.Desktop.Views.PlayerView"
              Background="Black"
              Focusable="True">
-  <Panel Background="Black">
-    <vlc:VideoView x:Name="Video" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-      <vlc:VideoView.Content>
-        <Grid x:Name="OverlayHost"
-              Background="Transparent"
-              PointerMoved="OnSurfacePointerMoved"
-              PointerPressed="OnSurfacePointerPressed"
-              DoubleTapped="OnSurfaceDoubleTapped"
-              PointerWheelChanged="OnSurfaceWheelChanged">
-          <!-- Center buffering / status -->
-          <StackPanel IsVisible="{Binding ShowSpinner}"
+  <UserControl.Styles>
+    <!-- Keyboard stays with the player: buttons and sliders never take focus (as in 1.2.5). -->
+    <Style Selector="Button">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Slider">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.playlist-number">
+      <Setter Property="Foreground" Value="#99FFFFFF" />
+    </Style>
+    <Style Selector="TextBlock.playlist-number.current, TextBlock.playlist-title.current">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.playlist-title.current">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.playlist-row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="20,10" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.playlist-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Button.playlist-row:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#22FFFFFF" />
+    </Style>
+  </UserControl.Styles>
+
+  <vlc:VideoView x:Name="Video" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+    <vlc:VideoView.Content>
+      <Grid x:Name="OverlayHost" Background="Transparent" TextElement.Foreground="White">
+        <!-- Surface: clicks, holds, wheel, PiP drag/resize -->
+        <Border x:Name="TouchLayer" Background="Transparent" />
+
+        <Border x:Name="SeekFeedback"
+                Margin="80,0"
+                Padding="18,10"
+                Background="#99000000"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Left"
+                Opacity="0"
+                IsHitTestVisible="False">
+          <TextBlock x:Name="SeekFeedbackText" FontSize="18" FontWeight="SemiBold" />
+        </Border>
+
+        <Border x:Name="Osd"
+                Margin="0,72,0,0"
+                Padding="18,9"
+                CornerRadius="18"
+                Background="#B3000000"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Opacity="0"
+                IsHitTestVisible="False">
+          <TextBlock x:Name="OsdText" FontSize="15" FontWeight="SemiBold" />
+        </Border>
+
+        <Border x:Name="HoldSpeedBadge"
+                Margin="0,24,0,0"
+                Padding="16,7"
+                CornerRadius="16"
+                Background="#99000000"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Opacity="0"
+                IsHitTestVisible="False">
+          <TextBlock Text="{loc:Translate S005}" FontSize="14" FontWeight="SemiBold" />
+        </Border>
+
+        <Border x:Name="LevelIndicator"
+                Margin="0,72,0,0"
+                Padding="16,10"
+                CornerRadius="20"
+                Background="#B3000000"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Opacity="0"
+                IsHitTestVisible="False">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <svg:Svg x:Name="LevelIcon" Width="22" Height="22" VerticalAlignment="Center" />
+            <ProgressBar x:Name="LevelBar" Width="160" Maximum="1" Foreground="White" Background="#4DFFFFFF" VerticalAlignment="Center" />
+            <TextBlock x:Name="LevelText" Width="44" FontSize="14" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <!-- Full player controls -->
+        <Grid x:Name="Controls" RowDefinitions="Auto,*,Auto">
+          <Border Padding="8,8,12,24">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#CC000000" Offset="0" />
+                <GradientStop Color="#00000000" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+            <Button Classes="player-icon" Click="OnBackClicked" ToolTip.Tip="{loc:Translate S122}">
+              <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_back.svg" />
+            </Button>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding Title}"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+              <Button x:Name="MicButton" Classes="player-icon" Padding="13" IsVisible="False" Click="OnMicClicked">
+                <svg:Svg x:Name="MicIcon" Path="avares://WatchTorrent/Assets/Images/ic_mic_off.svg" />
+              </Button>
+              <Button Classes="player-icon" IsVisible="{Binding HasPlaylist}" Click="OnPlaylistClicked" ToolTip.Tip="{loc:Translate S048}">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_playlist.svg" />
+              </Button>
+              <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding ShowTransport}">
+                <Button Classes="player-badge"
+                        Classes.on="{Binding IsHdrOutput}"
+                        Content="{Binding HdrToggleText}"
+                        IsVisible="{Binding ShowHdrToggle}"
+                        Click="OnHdrClicked" />
+                <Button Classes="player-icon" Click="OnAudioClicked" ToolTip.Tip="{loc:Translate S123}">
+                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_audio.svg" />
+                </Button>
+                <Button Classes="player-icon" Click="OnSubtitlesClicked" ToolTip.Tip="{loc:Translate S167}">
+                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_subtitles.svg" />
+                </Button>
+                <Button Classes="player-icon" Click="OnAspectClicked" ToolTip.Tip="{loc:Translate S036}">
+                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_aspect.svg" />
+                </Button>
+                <Button Classes="player-icon" Click="OnSpeedClicked" ToolTip.Tip="{loc:Translate S191}">
+                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_speed.svg" />
+                </Button>
+                <Button x:Name="PipButton" Classes="player-icon" Click="OnPipClicked" ToolTip.Tip="{loc:Translate S080}">
+                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_pip.svg" />
+                </Button>
+                <Button Classes="player-icon" Click="OnFullScreenClicked" ToolTip.Tip="{loc:Translate S192}">
+                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_fullscreen.svg" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+          </Border>
+
+          <StackPanel Grid.Row="1"
+                      Orientation="Horizontal"
+                      Spacing="40"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center"
-                      Spacing="12">
-            <ProgressBar IsIndeterminate="True" Width="200" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock Text="{Binding StatusText}" HorizontalAlignment="Center" Foreground="White" />
+                      IsVisible="{Binding ShowTransport}">
+            <Button Classes="player-transport" VerticalAlignment="Center" Click="OnRewindClicked" ToolTip.Tip="{loc:Translate S004}">
+              <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_rewind.svg" />
+            </Button>
+            <Button Classes="player-transport big" Click="OnPlayPauseClicked" ToolTip.Tip="{loc:Translate S069}">
+              <svg:Svg Path="{Binding PlayPauseIcon, Converter={StaticResource IconPath}}" />
+            </Button>
+            <Button Classes="player-transport" VerticalAlignment="Center" Click="OnForwardClicked" ToolTip.Tip="{loc:Translate S003}">
+              <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_forward.svg" />
+            </Button>
           </StackPanel>
 
-          <!-- Partner buffering -->
-          <Border x:Name="PartnerBuffer"
-                  IsVisible="False"
-                  Background="#B816191D"
-                  CornerRadius="12"
-                  Padding="18,12"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Center">
-            <StackPanel Spacing="8" HorizontalAlignment="Center">
-              <ProgressBar IsIndeterminate="True" Width="150" Foreground="{StaticResource AccentBrush}" />
-              <TextBlock Text="{loc:Translate S213}" Foreground="White" HorizontalAlignment="Center" />
-            </StackPanel>
-          </Border>
-
-          <!-- Error card -->
-          <Border IsVisible="{Binding HasError}"
-                  Classes="card"
-                  MaxWidth="480"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Center">
-            <StackPanel Spacing="14">
-              <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
-              <Button Content="{loc:Translate S139}" Classes="primary" Click="OnBackClicked" HorizontalAlignment="Left" />
-            </StackPanel>
-          </Border>
-
-          <!-- OSD toast -->
-          <Border x:Name="Osd"
-                  Opacity="0"
-                  IsHitTestVisible="False"
-                  Background="#CC16191D"
-                  CornerRadius="10"
-                  Padding="16,8"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Top"
-                  Margin="0,78,0,0">
-            <TextBlock x:Name="OsdText" Foreground="White" FontWeight="SemiBold" />
-          </Border>
-
-          <!-- Transport controls -->
-          <Grid x:Name="Controls" RowDefinitions="Auto,*,Auto">
-            <!-- Top bar -->
-            <Border Padding="20,16" Background="#B0111213">
-              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
-                <Button Classes="player-icon" Click="OnBackClicked" ToolTip.Tip="{loc:Translate S139}">
-                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_back.svg" Width="18" Height="18" />
+          <Border Grid.Row="2" Padding="20,28,20,14" IsVisible="{Binding ShowTransport}">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#00000000" Offset="0" />
+                <GradientStop Color="#CC000000" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+            <Grid RowDefinitions="Auto,Auto" RowSpacing="2">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+              <TextBlock Text="{Binding PositionText}" FontSize="13" VerticalAlignment="Center" />
+              <Panel Grid.Column="1" VerticalAlignment="Center">
+                <ProgressBar Value="{Binding BufferedFraction}"
+                             Maximum="1"
+                             Foreground="#80FFFFFF"
+                             Background="Transparent"
+                             VerticalAlignment="Center"
+                             Margin="0"
+                             IsHitTestVisible="False" />
+                <Slider x:Name="SeekBar" Minimum="0" Maximum="1" />
+              </Panel>
+              <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="13" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button Classes="player-icon" Width="36" Height="36" Padding="8" Click="OnMuteClicked">
+                  <svg:Svg Path="{Binding VolumeIcon, Converter={StaticResource IconPath}}" />
                 </Button>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="White" />
-                  <TextBlock Text="{Binding StreamInfo}" Classes="muted" IsVisible="{Binding StreamInfo, Converter={StaticResource StringNotEmpty}}" />
-                </StackPanel>
-                <Button x:Name="MicButton" Grid.Column="2" Classes="player-icon" IsVisible="False" Click="OnMicClicked">
-                  <svg:Svg x:Name="MicIcon" Path="avares://WatchTorrent/Assets/Images/ic_mic_off.svg" Width="18" Height="18" />
-                </Button>
-                <Button Grid.Column="3" Classes="player-icon" IsVisible="{Binding HasPlaylist}" Click="OnTogglePlaylistClicked" ToolTip.Tip="{loc:Translate S048}">
-                  <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_playlist.svg" Width="18" Height="18" />
-                </Button>
-              </Grid>
+                <Slider Width="90" Minimum="0" Maximum="1" Value="{Binding EffectiveVolume, Mode=TwoWay}" />
+              </StackPanel>
+              <Button Grid.Column="4" Classes="player-icon" IsVisible="{Binding HasNext}" Click="OnNextClicked" ToolTip.Tip="{loc:Translate S078}">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_next.svg" />
+              </Button>
+            </Grid>
+            <TextBlock Grid.Row="1" Text="{Binding StreamInfo}" Foreground="#B3FFFFFF" FontSize="12" IsVisible="{Binding HasStreamInfo}" />
+          </Grid>
+          </Border>
+        </Grid>
+
+        <!-- Picture-in-picture overlay (Firefox style) -->
+        <Grid x:Name="PipOverlay" IsVisible="False">
+          <Grid x:Name="PipControls" Opacity="0" IsHitTestVisible="False">
+            <Border Height="96" VerticalAlignment="Bottom" IsHitTestVisible="False">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Color="#00000000" Offset="0" />
+                  <GradientStop Color="#CC000000" Offset="1" />
+                </LinearGradientBrush>
+              </Border.Background>
             </Border>
 
-            <!-- Bottom bar -->
-            <Border Grid.Row="2" Padding="20,14,20,18" Background="#CC111213">
-              <StackPanel Spacing="10">
-                <Border Background="#991B1D1F"
-                        CornerRadius="8"
-                        Padding="10,6"
-                        HorizontalAlignment="Left"
-                        IsVisible="{Binding ResumeNotice, Converter={StaticResource StringNotEmpty}}">
-                  <TextBlock Text="{Binding ResumeNotice}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
-                </Border>
+            <Button x:Name="PipUnpipBox" Classes="pip-corner" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="15,15,0,0"
+                    Click="OnExitPipClicked" ToolTip.Tip="{loc:Translate ExitPip}">
+              <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_pip.svg" />
+            </Button>
+            <Button x:Name="PipCloseBox" Classes="pip-corner" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,15,15,0"
+                    Click="OnPipCloseClicked" ToolTip.Tip="{loc:Translate S149}">
+              <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_close.svg" />
+            </Button>
 
-                <!-- Seek bar -->
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding ShowTransport}">
-                  <TextBlock Text="{Binding PositionText}" VerticalAlignment="Center" FontSize="12.5" Foreground="White" />
-                  <Panel Grid.Column="1" VerticalAlignment="Center">
-                    <ProgressBar Value="{Binding BufferedFraction}"
-                                 Maximum="1"
-                                 Height="4"
-                                 VerticalAlignment="Center"
-                                 Foreground="#4DFFFFFF"
-                                 Background="#24FFFFFF"
-                                 IsHitTestVisible="False" />
-                    <Slider x:Name="SeekSlider"
-                            Minimum="0"
-                            Maximum="{Binding DurationSeconds}"
-                            Value="0"
-                            PointerPressed="OnSeekPointerPressed"
-                            PointerReleased="OnSeekPointerReleased"
-                            PropertyChanged="OnSeekSliderPropertyChanged" />
-                  </Panel>
-                  <TextBlock Grid.Column="2" Text="{Binding DurationText}" VerticalAlignment="Center" FontSize="12.5" Foreground="White" />
+            <StackPanel x:Name="PipBottomControls" VerticalAlignment="Bottom" Spacing="2" Margin="0,0,0,14">
+              <Grid x:Name="PipScrubberRow" Margin="19,0" Height="28">
+                <Slider x:Name="PipSeekBar" Classes="pip" Minimum="0" Maximum="1">
+                  <Slider.Resources>
+                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="White" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="White" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="White" />
+                    <SolidColorBrush x:Key="SliderTrackFill" Color="#969696" />
+                    <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#A0A0A0" />
+                    <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#A0A0A0" />
+                  </Slider.Resources>
+                </Slider>
+              </Grid>
+              <Grid x:Name="PipLowerBar" ColumnDefinitions="*,Auto,*" ColumnSpacing="8" Margin="24,0">
+                <TextBlock x:Name="PipTimestampLabel" Text="{Binding PipTimestamp}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Button x:Name="PipSeekBackBox" Classes="pip" Click="OnPipSeekBackClicked" ToolTip.Tip="{loc:Translate S004}">
+                    <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_rewind.svg" />
+                  </Button>
+                  <Button x:Name="PipPlayPauseBox" Classes="pip" Click="OnPipPlayPauseClicked" ToolTip.Tip="{loc:Translate S069}">
+                    <svg:Svg Path="{Binding PlayPauseIcon, Converter={StaticResource IconPath}}" />
+                  </Button>
+                  <Button x:Name="PipSeekForwardBox" Classes="pip" Click="OnPipSeekForwardClicked" ToolTip.Tip="{loc:Translate S003}">
+                    <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_forward.svg" />
+                  </Button>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button x:Name="PipAudioBox" Classes="pip" Click="OnPipMuteClicked" ToolTip.Tip="{loc:Translate Volume}">
+                    <svg:Svg Path="{Binding VolumeIcon, Converter={StaticResource IconPath}}" />
+                  </Button>
+                  <Slider x:Name="PipVolumeBar" Classes="pip" Width="64" Minimum="0" Maximum="1" Value="{Binding EffectiveVolume, Mode=TwoWay}">
+                    <Slider.Resources>
+                      <SolidColorBrush x:Key="SliderTrackValueFill" Color="White" />
+                      <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="White" />
+                      <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="White" />
+                      <SolidColorBrush x:Key="SliderTrackFill" Color="#969696" />
+                      <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#A0A0A0" />
+                      <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#A0A0A0" />
+                    </Slider.Resources>
+                  </Slider>
+                  <Button x:Name="PipSpeedBox" Classes="pip" Click="OnPipSpeedClicked" ToolTip.Tip="{loc:Translate Speed}">
+                    <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_speed.svg" />
+                  </Button>
+                  <Button x:Name="PipCcBox" Classes="pip" Click="OnSubtitlesClicked" ToolTip.Tip="{loc:Translate Subtitles}">
+                    <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_subtitles.svg" />
+                  </Button>
+                  <Button x:Name="PipFullscreenBox" Classes="pip" Click="OnPipFullscreenClicked" ToolTip.Tip="{loc:Translate S192}">
+                    <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_fullscreen.svg" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+
+            <Border x:Name="PipSpeedPanel"
+                    IsVisible="False"
+                    Background="#2B2A33"
+                    CornerRadius="8"
+                    Padding="12"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,24,62">
+              <StackPanel Spacing="8" Width="210">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{loc:Translate Speed}" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1" Text="{Binding PlaybackRateText}" Foreground="#00DDFF" FontSize="12" FontWeight="SemiBold" />
                 </Grid>
-
-                <!-- Action row -->
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding ShowTransport}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="player-icon" Click="OnRewindClicked" ToolTip.Tip="-10s">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_rewind.svg" Width="18" Height="18" />
-                    </Button>
-                    <Button Classes="player-icon" Click="OnPlayPauseClicked">
-                      <svg:Svg x:Name="PlayPauseSvg" Path="avares://WatchTorrent/Assets/Images/ic_play.svg" Width="18" Height="18" />
-                    </Button>
-                    <Button Classes="player-icon" Click="OnForwardClicked" ToolTip.Tip="+10s">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_forward.svg" Width="18" Height="18" />
-                    </Button>
-                    <Button Classes="player-icon" IsVisible="{Binding HasNext}" Click="OnNextClicked" ToolTip.Tip="{loc:Translate S083}">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_next.svg" Width="18" Height="18" />
-                    </Button>
-
-                    <Button Classes="player-icon" Margin="8,0,0,0" Click="OnMuteClicked">
-                      <svg:Svg x:Name="VolumeSvg" Path="avares://WatchTorrent/Assets/Images/ic_audio.svg" Width="18" Height="18" />
-                    </Button>
-                    <Slider Width="105"
-                            Minimum="0"
-                            Maximum="1"
-                            Value="{Binding EffectiveVolume, Mode=TwoWay}"
-                            VerticalAlignment="Center" />
-                  </StackPanel>
-
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Classes="ghost" Padding="10,6" Click="OnSpeedClicked">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_speed.svg" Width="15" Height="15" />
-                        <TextBlock Text="{Binding PlaybackRateText}" FontSize="12.5" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="player-icon" Click="OnAudioClicked" ToolTip.Tip="{loc:Translate S022}">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_audio.svg" Width="17" Height="17" />
-                    </Button>
-                    <Button Classes="player-icon" Click="OnSubtitlesClicked" ToolTip.Tip="{loc:Translate S168}">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_subtitles.svg" Width="17" Height="17" />
-                    </Button>
-                    <Button Classes="player-icon" Click="OnAspectClicked" ToolTip.Tip="{loc:Translate S039}">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_aspect.svg" Width="17" Height="17" />
-                    </Button>
-                    <Button Classes="player-icon" Click="OnFullScreenClicked" ToolTip.Tip="{loc:Translate S185}">
-                      <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_fullscreen.svg" Width="17" Height="17" />
-                    </Button>
-                  </StackPanel>
+                <Slider x:Name="PipSpeedSlider" Classes="pip-speed" Minimum="0.25" Maximum="2">
+                  <Slider.Resources>
+                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#00DDFF" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#00DDFF" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#00DDFF" />
+                    <SolidColorBrush x:Key="SliderTrackFill" Color="#6E6E78" />
+                    <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#7A7A84" />
+                    <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#7A7A84" />
+                  </Slider.Resources>
+                </Slider>
+                <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
+                  <Button Classes="pip-preset" Content="0.75×" Tag="0.75" Click="OnPipSpeedPresetClicked" />
+                  <Button Grid.Column="1" Classes="pip-preset" Content="1×" Tag="1" Click="OnPipSpeedPresetClicked" />
+                  <Button Grid.Column="2" Classes="pip-preset" Content="1.25×" Tag="1.25" Click="OnPipSpeedPresetClicked" />
+                  <Button Grid.Column="3" Classes="pip-preset" Content="1.5×" Tag="1.5" Click="OnPipSpeedPresetClicked" />
+                  <Button Grid.Column="4" Classes="pip-preset" Content="2×" Tag="2" Click="OnPipSpeedPresetClicked" />
                 </Grid>
               </StackPanel>
             </Border>
           </Grid>
-
-          <!-- Playlist drawer -->
-          <Border x:Name="PlaylistOverlay"
-                  IsVisible="False"
-                  Width="360"
-                  HorizontalAlignment="Right"
-                  Background="#EB16191D"
-                  BorderBrush="{StaticResource StrokeBrush}"
-                  BorderThickness="1,0,0,0"
-                  Padding="18">
-            <Grid RowDefinitions="Auto,*" RowSpacing="14">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding PlaylistHeader}" Classes="section-title" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Content="✕" Classes="ghost" Padding="10,6" Click="OnClosePlaylistClicked" />
-              </Grid>
-              <ScrollViewer Grid.Row="1">
-                <ItemsControl ItemsSource="{Binding Playlist}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Button Click="OnPlaylistItemClicked"
-                              Tag="{Binding}"
-                              Classes="ghost"
-                              Margin="0,0,0,8"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Left">
-                        <StackPanel Spacing="2">
-                          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
-                          <TextBlock Text="{Binding SizeText}" Classes="muted" />
-                        </StackPanel>
-                      </Button>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </Grid>
-          </Border>
         </Grid>
-      </vlc:VideoView.Content>
-    </vlc:VideoView>
-  </Panel>
+
+        <!-- Loading -->
+        <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" IsVisible="{Binding ShowSpinner}">
+          <controls:Spinner Width="44" Height="44" Thickness="4" Foreground="White" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding StatusText}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding IsLoading}" />
+          <TextBlock Text="{Binding StreamInfo}" Foreground="#B3FFFFFF" FontSize="12" TextAlignment="Center" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Partner is buffering -->
+        <StackPanel x:Name="PartnerBuffer"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="#D01B1D1F"
+                    Spacing="6"
+                    IsHitTestVisible="False"
+                    IsVisible="False">
+          <Panel Width="38" Height="38" Margin="16,10,16,0" HorizontalAlignment="Center">
+            <controls:Spinner Thickness="3" Foreground="{StaticResource AccentBrush}" />
+            <svg:Svg Path="avares://WatchTorrent/Assets/Images/tab_connection.svg" Width="18" Height="18" />
+          </Panel>
+          <TextBlock Text="{loc:Translate S159}" FontSize="13" Margin="16,0,16,10" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Resume prompt -->
+        <Panel x:Name="ResumePromptHost">
+          <Border Margin="20,0,0,96"
+                  Padding="16,6,6,6"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Bottom"
+                  BorderBrush="#28FFFFFF"
+                  BorderThickness="1"
+                  CornerRadius="10"
+                  Background="#CC16191D"
+                  IsVisible="{Binding HasResumeNotice}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="{Binding ResumeNotice}" FontSize="13" VerticalAlignment="Center" />
+              <Button Content="{loc:Translate S019}" Classes="ghost small" Click="OnRestartClicked" />
+            </StackPanel>
+          </Border>
+        </Panel>
+
+        <!-- Error -->
+        <StackPanel Margin="32" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasError}">
+          <TextBlock Text="{Binding ErrorMessage}" FontSize="15" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="720" />
+          <Button Content="{loc:Translate S122}" Classes="primary" Foreground="{StaticResource AccentTextBrush}" HorizontalAlignment="Center"
+                  Click="OnBackClicked" ToolTip.Tip="{loc:Translate S122}" />
+        </StackPanel>
+
+        <!-- Playlist -->
+        <Grid x:Name="PlaylistOverlay" IsVisible="False" ColumnDefinitions="*,Auto">
+          <Border Background="#80000000" PointerPressed="OnPlaylistBackdropPressed" />
+          <Grid Grid.Column="1" Width="420" RowDefinitions="Auto,*" Background="#D815181C">
+            <Grid Margin="20,12,8,8" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding PlaylistHeader}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="player-icon" Click="OnPlaylistCloseClicked" ToolTip.Tip="{loc:Translate S149}">
+                <svg:Svg Path="avares://WatchTorrent/Assets/Images/ic_close.svg" />
+              </Button>
+            </Grid>
+            <ScrollViewer x:Name="PlaylistScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="PlaylistItems" ItemsSource="{Binding Playlist}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="playlist-row" Tag="{Binding}" Click="OnPlaylistItemClicked">
+                      <Grid ColumnDefinitions="32,*" ColumnSpacing="8">
+                        <TextBlock Classes="playlist-number" Classes.current="{Binding IsCurrent}" Text="{Binding Number}"
+                                   FontSize="14" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1" Spacing="3">
+                          <TextBlock Classes="playlist-title" Classes.current="{Binding IsCurrent}" Text="{Binding Title}"
+                                     FontSize="14" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Details}" Foreground="#99FFFFFF" FontSize="12" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+      </Grid>
+    </vlc:VideoView.Content>
+  </vlc:VideoView>
 </UserControl>
