@@ -20,9 +20,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="..\WatchTorrent\Resources\Images\*.svg" LinkBase="Assets\Images" />
+    <AvaloniaResource Include="..\WatchTorrent\Resources\Images\*.svg" Link="Assets\Images\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\WatchTorrent\Resources\AppIcon\appicon.png" Link="Assets\appicon.png" />
-    <AvaloniaResource Include="..\WatchTorrent\Resources\Fonts\*.ttf" LinkBase="Assets\Fonts" />
+    <AvaloniaResource Include="..\WatchTorrent\Resources\Fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
