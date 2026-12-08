@@ -149,6 +149,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination $output
     switch -Regex ($Target) {
         'Android' {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
             $signedApks = @(Get-ChildItem -LiteralPath $output -Filter '*-Signed.apk' -Recurse)
             if (!$signedApks.Count) { throw 'Installable signed APK was not produced.' }
             $abi = switch ($AndroidRid) {

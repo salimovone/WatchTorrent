@@ -41,7 +41,16 @@ namespace WatchTorrent.Views
         }
         private async void OnMicClicked(object? sender, EventArgs args)
         {
-            if (call != null) await call.ToggleMicrophoneAsync();
+            if (call == null) return;
+            MicButton.IsEnabled = false;
+            try
+            {
+                bool wasOn = call.Microphone;
+                await call.ToggleMicrophoneAsync();
+                if (!wasOn && !call.Microphone && !string.IsNullOrWhiteSpace(call.Status))
+                    _ = ShowOsdAsync(call.Status);
+            }
+            finally { MicButton.IsEnabled = true; }
         }
 
         public void ApplyQueryAttributes(IDictionary<string, object> query) => _viewModel.ApplyQueryAttributes(query);
