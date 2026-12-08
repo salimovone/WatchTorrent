@@ -11,6 +11,7 @@ import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.media.audiofx.NoiseSuppressor;
 import android.os.Process;
+import android.util.Log;
 import io.github.pytgcalls.*;
 import io.github.pytgcalls.media.*;
 import io.github.pytgcalls.models.Frame;
@@ -326,6 +327,10 @@ public final class VoiceBridge implements AutoCloseable {
         } catch (Throwable ignored) { }
         byte[] pcm = new byte[frameBytes];
         FrameData frameData = new FrameData(0L, VideoRotation.VIDEO_ROTATION_0, 0, 0);
+        // Level diagnostics (logcat tag WatchTorrentVoice): digital silence means the OS gave us a muted mic.
+        double levelSum = 0;
+        int levelPeak = 0, levelFrames = 0;
+        long levelSamples = 0;
         while (capturing && !closed) {
             int offset = 0;
             while (offset < frameBytes && capturing && !closed) {
@@ -341,6 +346,20 @@ public final class VoiceBridge implements AutoCloseable {
                 try { Thread.sleep(2); } catch (InterruptedException ignored) { break; }
             }
             if (offset == frameBytes && capturing && !closed) {
+                for (int i = 0; i + 1 < frameBytes; i += 2) {
+                    int sample = (short) ((pcm[i + 1] << 8) | (pcm[i] & 0xFF));
+                    levelSum += (double) sample * sample;
+                    levelPeak = Math.max(levelPeak, Math.abs(sample));
+                }
+                levelSamples += frameBytes / 2;
+                if (++levelFrames == 500) {
+                    double rms = Math.sqrt(levelSum / Math.max(1, levelSamples)) / 32768.0;
+                    Log.i("WatchTorrentVoice", String.format(java.util.Locale.ROOT,
+                        "capture %d Hz: rms %.1f dBFS, peak %.1f dBFS", captureSampleRate,
+                        rms > 0 ? 20 * Math.log10(rms) : Double.NEGATIVE_INFINITY,
+                        levelPeak > 0 ? 20 * Math.log10(levelPeak / 32768.0) : Double.NEGATIVE_INFINITY));
+                    levelSum = 0; levelPeak = 0; levelFrames = 0; levelSamples = 0;
+                }
                 try {
                     engine.sendExternalFrame(call, StreamDevice.MICROPHONE, pcm, frameData);
                 } catch (Throwable ignored) {

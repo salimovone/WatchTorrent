@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:loc="clr-namespace:WatchTorrent.Localization"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:vm="clr-namespace:WatchTorrent.ViewModels"
+    xmlns:vm="clr-namespace:WatchTorrent.ViewModels;assembly=WatchTorrent.AppCore"
     xmlns:vlc="clr-namespace:LibVLCSharp.MAUI;assembly=LibVLCSharp.MAUI"
     x:Class="WatchTorrent.Views.PlayerPage"
     BackgroundColor="Black"

@@ -2,7 +2,7 @@
 
 WatchTorrent is a BitTorrent video player for **Windows**, **Linux**, and **Android**. It uses libtorrent for downloads and VLC for playback. Each platform has its own interface: the desktop app (Avalonia UI, shared by Windows and Linux) is built for a large window, keyboard, and mouse, and the Android app (.NET MAUI) is built for touch.
 
-Download the **Windows x64** installer, the **Linux x64** tarball, or the **Android** APK from [GitHub Releases](https://github.com/salimovone/WatchTorrent/releases).
+Download the **Windows x64** installer, the **Linux x64** installer zip, or the **Android** APK from [GitHub Releases](https://github.com/salimovone/WatchTorrent/releases).
 
 ## Features
 
@@ -113,7 +113,28 @@ chmod +x scripts/build-linux.sh
 ./scripts/build-linux.sh
 ```
 
-Run `./artifacts/linux-x64/run.sh` (or `./artifacts/linux-arm64/run.sh` on ARM64). On GitHub, the [Linux build workflow](.github/workflows/linux-build.yml) automatically builds `libwatchtorrent_libtorrent.so`, `libvoiceconnection_native.so`, runs `WatchTorrent.EngineTests`, and publishes `watchtorrent-linux-x64.tar.gz`.
+The script also packages `artifacts/watchtorrent-<version>-linux-x64.zip` (or `-linux-arm64.zip`), which holds the app and `install.sh`. To run the build without installing it, use `./artifacts/linux-x64/run.sh` (or `./artifacts/linux-arm64/run.sh` on ARM64).
+
+On GitHub, the [Linux build workflow](.github/workflows/linux-build.yml) automatically builds `libwatchtorrent_libtorrent.so` and `libvoiceconnection_native.so`, runs `WatchTorrent.EngineTests`, and uploads the zip. When you push a `v*` tag, it also attaches the zip to that GitHub release.
+
+#### Install, update, and uninstall on Linux
+
+Extract the zip and run the installer. It installs for your user and does not need root:
+
+```bash
+unzip watchtorrent-1.3.5-linux-x64.zip
+bash watchtorrent-1.3.5-linux-x64/install.sh
+```
+
+The app is installed to `~/.local/opt/watchtorrent`, and WatchTorrent appears in the application menu. To install for every user under `/opt`, run `sudo bash install.sh --system`. The installer warns you about missing dependencies and offers to install them. VLC (`libvlc`) is required. WebKitGTK 4.1 is optional and is used for Cloudflare-protected sites. On Arch or CachyOS, install both with `sudo pacman -S --needed vlc webkit2gtk-4.1`.
+
+To update, run the `install.sh` from a newer zip, or download and install the latest GitHub release directly:
+
+```bash
+~/.local/opt/watchtorrent/install.sh --update
+```
+
+An update replaces the app folder as a whole. It does not change your settings (`~/.config/WatchTorrent`), library, or downloads. To uninstall, run `~/.local/opt/watchtorrent/install.sh --uninstall`. Uninstalling keeps your settings and downloads.
 
 To cross-publish only the managed Linux binary from Windows (without Linux `.so` binaries), run:
 

@@ -168,16 +168,43 @@ exec "$HERE/WatchTorrent" "$@"
 EOF
 chmod +x "$OUT_DIR/run.sh" "$OUT_DIR/WatchTorrent"
 
-cat > "$OUT_DIR/watchtorrent.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=WatchTorrent
-Comment=Stream torrents while they download
-Exec=WatchTorrent
-Icon=watchtorrent
-Terminal=false
-Categories=AudioVideo;Video;Network;P2P;
+VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$ROOT/WatchTorrent.Desktop/WatchTorrent.Desktop.csproj" | head -n1)"
+[[ -n "$VERSION" ]] || { echo "Could not read <Version> from WatchTorrent.Desktop.csproj" >&2; exit 1; }
+# install.sh refuses packages whose VERSION names another architecture.
+echo "$VERSION $RID" > "$OUT_DIR/VERSION"
+
+echo "==> Packaging installer zip"
+PKG_NAME="watchtorrent-$VERSION-$RID"
+PKG_PARENT="$ROOT/artifacts/package-$RID"
+PKG_ROOT="$PKG_PARENT/$PKG_NAME"
+PKG_ZIP="$ROOT/artifacts/$PKG_NAME.zip"
+rm -rf "$PKG_PARENT" "$PKG_ZIP"
+mkdir -p "$PKG_ROOT/app"
+cp -a "$OUT_DIR/." "$PKG_ROOT/app/"
+install -m 755 "$ROOT/scripts/linux/install.sh" "$PKG_ROOT/install.sh"
+cat > "$PKG_ROOT/README.txt" <<EOF
+WatchTorrent $VERSION for Linux ($RID)
+
+Install or update (for your user, no root needed):
+    bash install.sh
+
+Install for every user:              sudo bash install.sh --system
+Update to the newest release later:  ~/.local/opt/watchtorrent/install.sh --update
+Uninstall (settings are kept):       ~/.local/opt/watchtorrent/install.sh --uninstall
+
+Requires VLC (libvlc). WebKitGTK 4.1 is optional, for Cloudflare-protected sites.
+On Arch/CachyOS: sudo pacman -S --needed vlc webkit2gtk-4.1
 EOF
+if command -v zip >/dev/null 2>&1; then
+  (cd "$PKG_PARENT" && zip -qry "$PKG_ZIP" "$PKG_NAME")
+elif command -v bsdtar >/dev/null 2>&1; then
+  (cd "$PKG_PARENT" && bsdtar -a -cf "$PKG_ZIP" "$PKG_NAME")
+else
+  echo "zip or bsdtar is required to package $PKG_ZIP" >&2
+  exit 1
+fi
+rm -rf "$PKG_PARENT"
 
 echo "==> Linux build ready in: $OUT_DIR"
-echo "    Run with: $OUT_DIR/run.sh"
+echo "    Run without installing: $OUT_DIR/run.sh"
+echo "    Installer package:      $PKG_ZIP"

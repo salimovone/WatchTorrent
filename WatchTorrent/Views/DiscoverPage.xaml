@@ -4,7 +4,7 @@
     xmlns:loc="clr-namespace:WatchTorrent.Localization"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:WatchTorrent.Controls"
-    xmlns:vm="clr-namespace:WatchTorrent.ViewModels"
+    xmlns:vm="clr-namespace:WatchTorrent.ViewModels;assembly=WatchTorrent.AppCore"
     x:Class="WatchTorrent.Views.DiscoverPage"
     Title="{loc:Translate S077}"
     Shell.NavBarIsVisible="false"

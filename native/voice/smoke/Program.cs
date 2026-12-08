@@ -12,6 +12,7 @@ NativeLibrary.SetDllImportResolver(typeof(VoiceSession).Assembly, (name, assembl
 if (args.Contains("--device-host"))
 {
     using var probeTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+    using var meter = args.Contains("--measure-playback") && OperatingSystem.IsWindows() ? new PlaybackMeter() : null;
     try
     {
         if (args.Contains("--full-peer")) await WatchTorrent.Services.DirectPeerProbe.RunAsync(true, 47900, Console.WriteLine, probeTimeout.Token);
@@ -44,3 +45,49 @@ catch (Exception ex)
     return 1;
 }
 finally { CryptographicOperations.ZeroMemory(key); }
+
+// Records what Windows actually renders on the default output and prints its level every 5 seconds.
+// Digital silence stays at -inf dBFS; a live remote microphone shows its noise floor or speech.
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+sealed class PlaybackMeter : IDisposable
+{
+    private readonly NAudio.Wave.WasapiLoopbackCapture capture = new();
+    private readonly Timer timer;
+    private readonly object sync = new();
+    private double sum, peak;
+    private long count;
+
+    public PlaybackMeter()
+    {
+        var format = capture.WaveFormat;
+        if (format.BitsPerSample != 32 || (format.Encoding != NAudio.Wave.WaveFormatEncoding.IeeeFloat
+            && format.Encoding != NAudio.Wave.WaveFormatEncoding.Extensible))
+            throw new NotSupportedException("Loopback format " + format);
+        capture.DataAvailable += (_, e) =>
+        {
+            lock (sync)
+            {
+                for (int i = 0; i + 4 <= e.BytesRecorded; i += 4)
+                {
+                    double sample = BitConverter.ToSingle(e.Buffer, i);
+                    sum += sample * sample;
+                    peak = Math.Max(peak, Math.Abs(sample));
+                    count++;
+                }
+            }
+        };
+        capture.StartRecording();
+        timer = new Timer(_ => Report(), null, 5000, 5000);
+        Console.WriteLine($"Measuring default output via loopback ({format}).");
+    }
+
+    private void Report()
+    {
+        double rms, max; long samples;
+        lock (sync) { rms = count == 0 ? 0 : Math.Sqrt(sum / count); max = peak; samples = count; sum = peak = 0; count = 0; }
+        static string Db(double v) => v <= 0 ? "-inf" : (20 * Math.Log10(v)).ToString("F1");
+        Console.WriteLine($"Playback level: rms {Db(rms)} dBFS, peak {Db(max)} dBFS, samples {samples}");
+    }
+
+    public void Dispose() { timer.Dispose(); capture.StopRecording(); capture.Dispose(); }
+}

@@ -31,7 +31,7 @@ public sealed partial class VoiceSession : IDisposable, IAsyncDisposable
         if (relayOnly && relay == null) throw new InvalidOperationException("A TURN server must be configured for a relay-only connection.");
         string relayAddress = relay == null ? "" : System.Net.IPAddress.TryParse(relay.Host, out var address) ? address.ToString()
             : System.Net.Dns.GetHostAddresses(relay.Host).First(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToString();
-        handle = Native.Create(key, key.Length, outgoing ? 1 : 0, relayAddress, relay?.Port ?? 0, relay?.Username ?? "", relay?.Password ?? "", relayOnly ? 1 : 0);
+        handle = OnMta(() => Native.Create(key, key.Length, outgoing ? 1 : 0, relayAddress, relay?.Port ?? 0, relay?.Username ?? "", relay?.Password ?? "", relayOnly ? 1 : 0));
         if (handle == IntPtr.Zero) throw new InvalidOperationException("VoiceConnection voice session could not be created.");
     }
 
@@ -55,7 +55,8 @@ public sealed partial class VoiceSession : IDisposable, IAsyncDisposable
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(handle == IntPtr.Zero, this);
-            if (Native.Receive(handle, data, data.Length) != 0) throw new IOException("VoiceConnection signaling was rejected.");
+            var current = handle;
+            if (OnMta(() => Native.Receive(current, data, data.Length)) != 0) throw new IOException("VoiceConnection signaling was rejected.");
         }
     }
 
@@ -64,7 +65,8 @@ public sealed partial class VoiceSession : IDisposable, IAsyncDisposable
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(handle == IntPtr.Zero, this);
-            if (Native.Mute(handle, enabled ? 0 : 1) != 0) throw new IOException("VoiceConnection microphone could not be changed.");
+            var current = handle;
+            if (OnMta(() => Native.Mute(current, enabled ? 0 : 1)) != 0) throw new IOException("VoiceConnection microphone could not be changed.");
             Microphone = enabled;
         }
     }
@@ -74,9 +76,18 @@ public sealed partial class VoiceSession : IDisposable, IAsyncDisposable
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(handle == IntPtr.Zero, this);
-            return (Native.Time(handle, 0), Native.Time(handle, 1));
+            var current = handle;
+            return OnMta(() => (Native.Time(current, 0), Native.Time(current, 1)));
         }
     }
+
+    // NTgCalls opens Windows Core Audio devices synchronously on the calling thread, and WebRTC aborts the
+    // whole process (RTC_CHECK in ScopedCOMInitializer) when that thread is a COM STA, such as a UI thread.
+    // Thread-pool threads are MTA, so native work hops there and the caller only waits for the result.
+    private static T OnMta<T>(Func<T> call) =>
+        OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() == ApartmentState.STA
+            ? Task.Run(call).GetAwaiter().GetResult()
+            : call();
 
     private async Task PumpAsync()
     {

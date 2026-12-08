@@ -9,6 +9,8 @@
     <ProjectReference Include="../../../VoiceConnection/VoiceConnection.csproj" />
     <ProjectReference Include="../../../WatchTorrent.Core/WatchTorrent.Core.csproj" />
     <PackageReference Include="SIPSorcery" Version="10.0.17" />
+    <!-- With measure-playback, loopback-records the default output to prove remote audio is audible, not just counted. -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <Compile Include="../../../WatchTorrent.AppCore/Services/DirectPeer.cs" Link="App/DirectPeer.cs" />
     <Compile Include="../../../WatchTorrent.AppCore/Services/NativeVoiceAudio.cs" Link="App/NativeVoiceAudio.cs" />
     <Compile Include="../../../WatchTorrent.AppCore/Services/DirectPeerProbe.cs" Link="App/DirectPeerProbe.cs" />

@@ -4,6 +4,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
@@ -25,19 +26,34 @@ struct Session {
         } catch (...) { failed = true; }
     }
 };
+bool useDevice(Session *session, bool capture, const char *metadata) {
+    ntg_audio_description audio{NTG_MEDIA_SOURCE_DEVICE, 48000, 1, const_cast<char*>(metadata), false};
+    ntg_media_description media{&audio, nullptr, nullptr, nullptr};
+    return ntg_set_stream_sources(session->engine, Call,
+        capture ? NTG_STREAM_MODE_CAPTURE : NTG_STREAM_MODE_PLAYBACK, media) == NTG_OK;
+}
+
 bool configureDevice(Session *session, bool capture) {
     ntg_media_devices devices{};
     if (ntg_get_media_devices(&devices) != NTG_OK) return false;
-    char empty[] = "";
-    auto metadata = capture
-        ? (devices.microphone_len ? devices.microphone[0].metadata : empty)
-        : (devices.speaker_len ? devices.speaker[0].metadata : empty);
-    ntg_audio_description audio{NTG_MEDIA_SOURCE_DEVICE, 48000, 1, metadata, false};
-    ntg_media_description media{&audio, nullptr, nullptr, nullptr};
-    auto result = ntg_set_stream_sources(session->engine, Call,
-        capture ? NTG_STREAM_MODE_CAPTURE : NTG_STREAM_MODE_PLAYBACK, media);
+    auto list = capture ? devices.microphone : devices.speaker;
+    auto count = capture ? devices.microphone_len : devices.speaker_len;
+    std::string first = count ? list[0].metadata : "";
     ntg_media_devices_free(&devices);
-    return result == NTG_OK;
+#ifdef __linux__
+    // NTgCalls lists PulseAudio/PipeWire devices from a std::map, i.e. sorted by name, so the first entry is
+    // an arbitrary sink or source (often GPU HDMI output), not the one the user selected. Ask the sound server
+    // for its current default instead; ALSA ids look like "hw:0,0", where "default" is the configured device.
+    bool alsa = first.find("\"hw:") != std::string::npos;
+    std::string preferred = std::string("{\"is_microphone\":") + (capture ? "true" : "false") + ",\"id\":\""
+        + (alsa ? "default" : capture ? "@DEFAULT_SOURCE@" : "@DEFAULT_SINK@") + "\"}";
+    if (useDevice(session, capture, preferred.c_str())) return true;
+    if (std::getenv("VOICECONNECTION_DIAGNOSTICS"))
+        std::fprintf(stderr, "[VoiceConnection native] default %s unavailable, using %s\n",
+            capture ? "microphone" : "speaker", first.c_str());
+#endif
+    // Windows lists the default console endpoint first.
+    return !first.empty() && useDevice(session, capture, first.c_str());
 }
 }
 
