@@ -6,14 +6,14 @@
 #include <iostream>
 
 int main() {
-    auto root=fs::temp_directory_path()/fs::u8path("watchtorrent-loopback-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    auto root=fs::temp_directory_path()/path_from_utf8("watchtorrent-loopback-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(root/"seed"); fs::create_directories(root/"download");
     try {
         std::string data(128*1024,'\0');
         for(std::size_t i=0;i<data.size();++i)data[i]=char(i%251);
         {std::ofstream out(root/"seed"/"video.bin",std::ios::binary);out.write(data.data(),data.size());}
         lt::create_torrent creator(std::vector<lt::create_file_entry>{{"video.bin",std::int64_t(data.size())}},16*1024);
-        lt::set_piece_hashes(creator,(root/"seed").u8string());
+        lt::set_piece_hashes(creator,utf8_string(root/"seed"));
         std::vector<char> encoded; lt::bencode(std::back_inserter(encoded),creator.generate());
         auto seed_params=lt::load_torrent_buffer(lt::span<char const>(encoded.data(),encoded.size()));
         lt::settings_pack settings;
@@ -24,7 +24,7 @@ int main() {
         settings.set_bool(lt::settings_pack::enable_natpmp,false);
         {
         lt::session seed(settings);
-        auto p=seed_params;p.save_path=(root/"seed").u8string();
+        auto p=seed_params;p.save_path=utf8_string(root/"seed");
         p.flags|=lt::torrent_flags::seed_mode;
         p.flags&=~(lt::torrent_flags::auto_managed|lt::torrent_flags::paused);
         seed.add_torrent(p);
@@ -33,9 +33,9 @@ int main() {
         auto magnet=lt::make_magnet_uri(seed_params);
         std::string hash;
         {
-            context download((root/"cache").u8string(),false);
+            context download(utf8_string(root/"cache"),false);
             download.session.apply_settings(settings);
-            auto added=download.request({{"Op","add"},{"Magnet",magnet},{"Directory",(root/"download").u8string()}});
+            auto added=download.request({{"Op","add"},{"Magnet",magnet},{"Directory",utf8_string(root/"download")}});
             hash=added.at("Hash");
             download.torrents.at(hash).handle.connect_peer({lt::make_address("127.0.0.1"),static_cast<unsigned short>(seed.listen_port())});
             unsigned char buffer[4096];int result=-1;
@@ -51,7 +51,7 @@ int main() {
             download.request({{"Op","save"}});
         }
         {
-            context restored((root/"cache").u8string(),false);
+            context restored(utf8_string(root/"cache"),false);
             auto snapshot=restored.snapshot(hash);
             if(snapshot.at("State")!=0)throw std::runtime_error("Pause state was not restored");
             restored.request({{"Op","remove"},{"Hash",hash},{"DeleteFiles",false}});

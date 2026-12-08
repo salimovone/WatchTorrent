@@ -53,6 +53,22 @@ static std::string read_file(fs::path const& path) {
     if (!in) throw std::runtime_error("Cannot read torrent resume data");
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
+static fs::path path_from_utf8(std::string const& utf8) {
+#if defined(__cpp_char8_t)
+    return fs::path(reinterpret_cast<char8_t const*>(utf8.data()),
+                    reinterpret_cast<char8_t const*>(utf8.data() + utf8.size()));
+#else
+    return fs::u8path(utf8);
+#endif
+}
+static std::string utf8_string(fs::path const& path) {
+#if defined(__cpp_char8_t)
+    auto u8 = path.u8string();
+    return std::string(reinterpret_cast<char const*>(u8.data()), u8.size());
+#else
+    return path.u8string();
+#endif
+}
 
 struct transfer { lt::torrent_handle handle; std::string magnet; std::string path; int stream_piece=-1; };
 struct context {
@@ -74,7 +90,7 @@ struct context {
         settings.set_int(lt::settings_pack::alert_mask, lt::alert_category::error | lt::alert_category::storage | lt::alert_category::status);
         return lt::session_params(settings);
     }
-    context(std::string const& directory, bool mobile) : cache(fs::u8path(directory)), session(parameters(mobile)) {
+    context(std::string const& directory, bool mobile) : cache(path_from_utf8(directory)), session(parameters(mobile)) {
         fs::create_directories(cache);
         if (!fs::exists(cache / "transfers.json")) return;
         auto records = json::parse(read_file(cache / "transfers.json"));
