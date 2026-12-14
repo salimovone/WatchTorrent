@@ -48,7 +48,7 @@
     <vlc:VideoView.Content>
       <Grid x:Name="OverlayHost" Background="Transparent" TextElement.Foreground="White">
         <!-- Surface: clicks, holds, wheel, PiP drag/resize -->
-        <Border x:Name="TouchLayer" Background="Transparent" />
+        <Border x:Name="TouchLayer" Background="#01000000" />
 
         <Border x:Name="SeekFeedback"
                 Margin="80,0"

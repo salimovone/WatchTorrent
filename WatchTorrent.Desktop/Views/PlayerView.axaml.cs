@@ -27,6 +27,8 @@ public partial class PlayerView : UserControl
     private const double SeekStepSeconds = 10;
     private const double PipResizeEdge = 10;
     private static readonly TimeSpan ControlsTimeout = TimeSpan.FromSeconds(4);
+    private static Cursor? s_hiddenCursor;
+    private static Cursor HiddenCursor => s_hiddenCursor ??= new Cursor(StandardCursorType.None);
 
     private enum TouchMode { None, Pending, HoldSpeed, Ignored }
 
@@ -372,6 +374,7 @@ public partial class PlayerView : UserControl
         _hideControls?.Cancel();
         _mouseSingleClick?.Cancel();
         CancelSurfaceInput();
+        ApplyPlayerCursor(hide: false, clearPointerOver: true);
         DropdownMenu.Dismiss();
         DetachTopLevel(ref _overlayTopLevel, keyboard: true);
         DetachTopLevel(ref _hostTopLevel, keyboard: false);
@@ -446,7 +449,7 @@ public partial class PlayerView : UserControl
         var point = e.GetCurrentPoint(TouchLayer);
         if (_surfacePointer == null)
         {
-            UpdatePipResizeCursor(point.Position);
+            if (_window.IsPip) UpdatePipResizeCursor(point.Position);
             return;
         }
 
@@ -593,7 +596,7 @@ public partial class PlayerView : UserControl
             WindowEdge.North or WindowEdge.South => new Cursor(StandardCursorType.SizeNorthSouth),
             _ => null,
         };
-        TouchLayer.Cursor = cursor ?? (_controlsVisible || _window.IsPip ? Cursor.Default : new Cursor(StandardCursorType.None));
+        TouchLayer.Cursor = cursor ?? (_controlsVisible || _window.IsPip ? Cursor.Default : HiddenCursor);
     }
 
     private async Task DetectLongPressAsync()
@@ -825,9 +828,48 @@ public partial class PlayerView : UserControl
             _pipPanelOpen = false;
         }
 
-        // Hide the pointer over the video while the controls are hidden (full player only).
-        TouchLayer.Cursor = visible || inPip ? Cursor.Default : new Cursor(StandardCursorType.None);
+        // Hide the pointer across overlay/video/top-levels when controls hide (full player only).
+        var hideCursor = !visible && !inPip && !_menuOpen && !PlaylistOverlay.IsVisible;
+        ApplyPlayerCursor(hideCursor);
         if (!visible && _surfacePointer == null) Focus();
+    }
+
+    private void ApplyPlayerCursor(bool hide, bool clearPointerOver = false)
+    {
+        var target = hide ? HiddenCursor : null;
+        Cursor = target;
+        Video.Cursor = target;
+        OverlayHost.Cursor = target;
+        Controls.Cursor = target;
+        if (!_window.IsPip || !hide)
+        {
+            TouchLayer.Cursor = target;
+        }
+
+        ApplyTopLevelCursor(_overlayTopLevel ?? TopLevel.GetTopLevel(OverlayHost), TouchLayer, target, hide, clearPointerOver);
+        ApplyTopLevelCursor(_hostTopLevel ?? TopLevel.GetTopLevel(this), this, target, hide, clearPointerOver);
+    }
+
+    private static void ApplyTopLevelCursor(
+        TopLevel? topLevel,
+        IInputElement pointerTarget,
+        Cursor? target,
+        bool hide,
+        bool clearPointerOver)
+    {
+        if (topLevel == null) return;
+        topLevel.Cursor = target;
+        if (topLevel is not IInputRoot root) return;
+
+        if (clearPointerOver)
+        {
+            root.PointerOverElement = null;
+        }
+        else if (hide && !ReferenceEquals(root.PointerOverElement, pointerTarget))
+        {
+            // Sichqoncha tugma yoki slayder ustida to'xtagan bo'lsa ham TopLevel kursorini darhol None ga almashtiramiz.
+            root.PointerOverElement = pointerTarget;
+        }
     }
 
     private async void ScheduleHideControls()
@@ -1014,6 +1056,7 @@ public partial class PlayerView : UserControl
         if (_menuAnchor == null) return -1;
         _menuOpen = true;
         _hideControls?.Cancel();
+        ApplyPlayerCursor(hide: false);
         try
         {
             return await DropdownMenu.ShowAsync(_menuAnchor, options, selected);
@@ -1031,6 +1074,7 @@ public partial class PlayerView : UserControl
         if (TopLevel.GetTopLevel(this) is not Window owner) return null;
         _menuOpen = true;
         _hideControls?.Cancel();
+        ApplyPlayerCursor(hide: false);
         try
         {
             var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -1064,6 +1108,7 @@ public partial class PlayerView : UserControl
         _viewModel.RefreshPlaylist();
         PlaylistOverlay.IsVisible = true;
         _hideControls?.Cancel();
+        ApplyPlayerCursor(hide: false);
         Dispatcher.UIThread.Post(() =>
         {
             var index = _viewModel.Playlist.ToList().FindIndex(item => item.IsCurrent);

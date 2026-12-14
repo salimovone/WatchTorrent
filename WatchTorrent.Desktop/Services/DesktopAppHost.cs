@@ -221,7 +221,7 @@ internal sealed class DesktopAppHost : IAppHost
             var plus = info.IndexOf('+');
             return plus > 0 ? info[..plus] : info;
         }
-        return "1.3.8";
+        return "1.3.9";
     }
 
     private sealed class AvaloniaAppTimer : IAppTimer
