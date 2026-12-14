@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -48,6 +49,7 @@ public partial class PlayerView : UserControl
     private long _lastMouseClickAt;
     private Control? _menuAnchor;
     private TopLevel? _overlayTopLevel;
+    private TopLevel? _hostTopLevel;
     private string? _levelIcon;
     private bool _controlsVisible = true;
     private bool _menuOpen;
@@ -134,6 +136,7 @@ public partial class PlayerView : UserControl
         RefreshMic();
         _window.PipChanged += OnPictureInPictureChanged;
         _window.SetFullScreen(true);
+        AttachHostTopLevel();
         AttachOverlayKeyboard();
         _timer.Start();
         ShowControls();
@@ -158,14 +161,35 @@ public partial class PlayerView : UserControl
     {
         var topLevel = TopLevel.GetTopLevel(OverlayHost);
         if (topLevel == null || ReferenceEquals(topLevel, _overlayTopLevel) || ReferenceEquals(topLevel, TopLevel.GetTopLevel(this))) return;
-        if (_overlayTopLevel != null)
-        {
-            _overlayTopLevel.RemoveHandler(KeyDownEvent, OnOverlayKeyDown);
-            _overlayTopLevel.RemoveHandler(KeyUpEvent, OnOverlayKeyUp);
-        }
+        DetachTopLevel(ref _overlayTopLevel, keyboard: true);
         _overlayTopLevel = topLevel;
         topLevel.AddHandler(KeyDownEvent, OnOverlayKeyDown, RoutingStrategies.Tunnel);
         topLevel.AddHandler(KeyUpEvent, OnOverlayKeyUp, RoutingStrategies.Tunnel);
+        topLevel.AddHandler(PointerReleasedEvent, OnTopLevelPointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        if (topLevel is Window overlayWindow) overlayWindow.Deactivated += OnWindowDeactivated;
+    }
+
+    private void AttachHostTopLevel()
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel == null || ReferenceEquals(topLevel, _hostTopLevel)) return;
+        DetachTopLevel(ref _hostTopLevel, keyboard: false);
+        _hostTopLevel = topLevel;
+        topLevel.AddHandler(PointerReleasedEvent, OnTopLevelPointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        if (topLevel is Window hostWindow) hostWindow.Deactivated += OnWindowDeactivated;
+    }
+
+    private void DetachTopLevel(ref TopLevel? topLevel, bool keyboard)
+    {
+        if (topLevel == null) return;
+        if (keyboard)
+        {
+            topLevel.RemoveHandler(KeyDownEvent, OnOverlayKeyDown);
+            topLevel.RemoveHandler(KeyUpEvent, OnOverlayKeyUp);
+        }
+        topLevel.RemoveHandler(PointerReleasedEvent, OnTopLevelPointerReleased);
+        if (topLevel is Window window) window.Deactivated -= OnWindowDeactivated;
+        topLevel = null;
     }
 
     private void OnOverlayKeyDown(object? sender, KeyEventArgs e)
@@ -349,12 +373,8 @@ public partial class PlayerView : UserControl
         _mouseSingleClick?.Cancel();
         CancelSurfaceInput();
         DropdownMenu.Dismiss();
-        if (_overlayTopLevel != null)
-        {
-            _overlayTopLevel.RemoveHandler(KeyDownEvent, OnOverlayKeyDown);
-            _overlayTopLevel.RemoveHandler(KeyUpEvent, OnOverlayKeyUp);
-            _overlayTopLevel = null;
-        }
+        DetachTopLevel(ref _overlayTopLevel, keyboard: true);
+        DetachTopLevel(ref _hostTopLevel, keyboard: false);
 
         await _viewModel.StopPlaybackAsync();
         Video.MediaPlayer = null;
@@ -395,6 +415,7 @@ public partial class PlayerView : UserControl
         Focus();
         var point = e.GetCurrentPoint(TouchLayer);
         if (!point.Properties.IsLeftButtonPressed) return;
+        if (e.Pointer.Type == PointerType.Mouse && !IsPrimaryMouseButtonDown()) return;
 
         if (_window.IsPip && GetPipResizeEdge(point.Position) is { } edge)
         {
@@ -406,8 +427,7 @@ public partial class PlayerView : UserControl
 
         if (_surfacePointer != null)
         {
-            ReleaseSurfacePointer();
-            EndTouch();
+            EndSurfaceTouch();
             return;
         }
 
@@ -431,10 +451,9 @@ public partial class PlayerView : UserControl
         }
 
         if (!ReferenceEquals(_surfacePointer, e.Pointer)) return;
-        if (!point.Properties.IsLeftButtonPressed)
+        if (!point.Properties.IsLeftButtonPressed || (e.Pointer.Type == PointerType.Mouse && !IsPrimaryMouseButtonDown()))
         {
-            EndTouch();
-            ReleaseSurfacePointer();
+            EndSurfaceTouch();
             return;
         }
 
@@ -453,18 +472,41 @@ public partial class PlayerView : UserControl
     {
         if (!ReferenceEquals(_surfacePointer, e.Pointer)) return;
         var wasTap = _touchMode == TouchMode.Pending;
-        EndTouch();
-        ReleaseSurfacePointer();
+        EndSurfaceTouch();
         if (wasTap) HandleMouseClick();
         e.Handled = true;
+    }
+
+    private void OnTopLevelPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_surfacePointer == null) return;
+        if (!ReferenceEquals(_surfacePointer, e.Pointer)
+            && !(e.Pointer.Type == PointerType.Mouse && _surfacePointer.Type == PointerType.Mouse && !IsPrimaryMouseButtonDown()))
+        {
+            return;
+        }
+
+        EndSurfaceTouch();
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        if (_surfacePointer != null || _touchMode != TouchMode.None)
+        {
+            EndSurfaceTouch();
+        }
     }
 
     private void OnSurfacePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (!ReferenceEquals(_surfacePointer, e.Pointer)) return;
+        EndSurfaceTouch();
+    }
+
+    private void EndSurfaceTouch()
+    {
         EndTouch();
-        _surfacePointer = null;
-        _pressArgs = null;
+        ReleaseSurfacePointer();
     }
 
     private void ReleaseSurfacePointer()
@@ -473,11 +515,22 @@ public partial class PlayerView : UserControl
         _surfacePointer = null;
         _pressArgs = null;
         if (pointer?.Captured == TouchLayer) pointer.Capture(null);
+        if (!_controlsVisible && !_isShutDown) Focus();
     }
 
     private void OnOverlayPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_surfacePointer != null || _isShutDown || PlaylistOverlay.IsVisible || _menuOpen) return;
+        if (_surfacePointer != null)
+        {
+            if (ReferenceEquals(_surfacePointer, e.Pointer)
+                && (!e.GetCurrentPoint(TouchLayer).Properties.IsLeftButtonPressed
+                    || (e.Pointer.Type == PointerType.Mouse && !IsPrimaryMouseButtonDown())))
+            {
+                EndSurfaceTouch();
+            }
+            return;
+        }
+        if (_isShutDown || PlaylistOverlay.IsVisible || _menuOpen) return;
         var point = e.GetPosition(OverlayHost);
         if (!double.IsNaN(_lastHover.X) && Math.Abs(point.X - _lastHover.X) <= 2 && Math.Abs(point.Y - _lastHover.Y) <= 2) return;
         _lastHover = point;
@@ -547,16 +600,22 @@ public partial class PlayerView : UserControl
     {
         _longPress?.Cancel();
         var longPress = _longPress = new CancellationTokenSource();
+        var token = longPress.Token;
         try
         {
-            await Task.Delay(LongPressMs, longPress.Token);
+            await Task.Delay(LongPressMs, token);
         }
         catch (TaskCanceledException)
         {
             return;
         }
 
-        if (longPress.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.Pending) return;
+        if (token.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.Pending) return;
+        if (_surfacePointer?.Type == PointerType.Mouse && !IsPrimaryMouseButtonDown())
+        {
+            EndSurfaceTouch();
+            return;
+        }
 
         // Paused or loading: holding does nothing (and the release is not a click either).
         if (!_viewModel.BeginHoldSpeed())
@@ -565,12 +624,61 @@ public partial class PlayerView : UserControl
             return;
         }
 
+        if (token.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.Pending)
+        {
+            _viewModel.EndHoldSpeed();
+            return;
+        }
+
         _touchMode = TouchMode.HoldSpeed;
         _mouseSingleClick?.Cancel();
         _lastMouseClickAt = 0;
         HideControls();
         HoldSpeedBadge.Opacity = 1;
+
+        // On Windows, Avalonia's Win32 backend does not translate WM_CAPTURECHANGED into PointerCaptureLost,
+        // so poll the physical mouse button while 2x hold is active as a backstop if release was missed.
+        // Also exit hold mode if playback stops/pauses/ends while pressed on any platform.
+        try
+        {
+            var isWindowsMouse = OperatingSystem.IsWindows() && _surfacePointer?.Type == PointerType.Mouse;
+            while (!token.IsCancellationRequested && !_isShutDown && _touchMode == TouchMode.HoldSpeed)
+            {
+                await Task.Delay(isWindowsMouse ? 50 : 200, token);
+                if (token.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.HoldSpeed) break;
+                if ((isWindowsMouse && !IsPrimaryMouseButtonDown())
+                    || (!_viewModel.IsPlaying && !_viewModel.IsBuffering))
+                {
+                    EndSurfaceTouch();
+                    break;
+                }
+            }
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_longPress, longPress)) _longPress = null;
+            longPress.Dispose();
+        }
     }
+
+    private static bool IsPrimaryMouseButtonDown()
+    {
+        if (!OperatingSystem.IsWindows()) return true;
+        const int smSwapButton = 23;
+        const int vkLButton = 0x01;
+        const int vkRButton = 0x02;
+        var primaryKey = GetSystemMetrics(smSwapButton) != 0 ? vkRButton : vkLButton;
+        return (GetAsyncKeyState(primaryKey) & 0x8000) != 0;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
 
     private void EndTouch()
     {
@@ -719,7 +827,7 @@ public partial class PlayerView : UserControl
 
         // Hide the pointer over the video while the controls are hidden (full player only).
         TouchLayer.Cursor = visible || inPip ? Cursor.Default : new Cursor(StandardCursorType.None);
-        if (!visible) Focus();
+        if (!visible && _surfacePointer == null) Focus();
     }
 
     private async void ScheduleHideControls()

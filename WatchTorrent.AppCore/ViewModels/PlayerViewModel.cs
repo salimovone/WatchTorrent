@@ -100,8 +100,16 @@ namespace WatchTorrent.ViewModels
 
         private bool SetPlaybackRate(float rate)
         {
-            if (Player is not { } player) return false;
-            _rateTransition ??= new PlaybackRateTransition(value => Player == player && player.SetRate(value) == 0, player.Rate);
+            if (Player is not { } player || _isClosed) return false;
+            if (_rateDispatcher == null || _rateDispatcherPlayer != player)
+            {
+                _rateDispatcher?.Dispose();
+                _rateDispatcher = new PlaybackRateDispatcher(value => Player == player && !_isClosed && player.SetRate(value) == 0);
+                _rateDispatcherPlayer = player;
+            }
+            _rateTransition ??= new PlaybackRateTransition(
+                value => Player == player && !_isClosed && _rateDispatcher.Enqueue(value),
+                player.Rate is > 0 and var current && float.IsFinite(current) ? current : 1f);
             var changed = _rateTransition.Set(rate);
             OnPropertyChanged(nameof(CurrentPlaybackRate));
             OnPropertyChanged(nameof(PlaybackRateText));
@@ -157,6 +165,8 @@ namespace WatchTorrent.ViewModels
         private bool _isClosed;
         private long _lastResumeSaveAt;
         private PlaybackRateTransition? _rateTransition;
+        private PlaybackRateDispatcher? _rateDispatcher;
+        private LibVLCSharp.Shared.MediaPlayer? _rateDispatcherPlayer;
         private PlayerAudioOutput? _audioOutput;
         private long _lastPlaybackTime = -1;
         private long _lastProgressAt;
@@ -644,6 +654,10 @@ namespace WatchTorrent.ViewModels
             if (!_isSwitching)
             {
                 HandlePlayerState(player.State);
+                if (_rateBeforeHold != null && (HasError || _isClosed || player.State is VLCState.Stopped or VLCState.Ended or VLCState.Error))
+                {
+                    EndHoldSpeed();
+                }
                 if (!_isSwitching && !HasError) ApplyQueuedStreamSeek(player);
             }
 
@@ -1100,7 +1114,8 @@ namespace WatchTorrent.ViewModels
                 return false;
             }
 
-            _rateBeforeHold = Session?.PlaybackRate ?? _rateTransition?.Target ?? player.Rate;
+            var baseline = Session?.PlaybackRate ?? _rateTransition?.Target ?? player.Rate;
+            _rateBeforeHold = baseline > 0 && float.IsFinite(baseline) ? baseline : 1f;
             if (Session != null) Session.Command("rate", (long)(HoldRate * 1000));
             else if (!SetPlaybackRate(HoldRate))
             {
@@ -1206,6 +1221,7 @@ namespace WatchTorrent.ViewModels
             EndHoldSpeed();
             _isClosed = true;
             _rateTransition?.Cancel();
+            _rateDispatcher?.Cancel();
 
             AppHost.Current.SetHdrActive(false);
             SaveResumePosition();
@@ -1231,6 +1247,9 @@ namespace WatchTorrent.ViewModels
         {
             _rateTransition?.Cancel();
             _rateTransition = null;
+            _rateDispatcher?.Dispose();
+            _rateDispatcher = null;
+            _rateDispatcherPlayer = null;
             _audioOutput?.Dispose();
             _audioOutput = null;
             Player?.Dispose();
@@ -1477,6 +1496,9 @@ namespace WatchTorrent.ViewModels
             _rateWhenStarted = _rateBeforeHold ?? _rateTransition?.Target ?? old.Rate;
             _rateTransition?.Cancel();
             _rateTransition = null;
+            _rateDispatcher?.Dispose();
+            _rateDispatcher = null;
+            _rateDispatcherPlayer = null;
             _rateBeforeHold = null;
 
             // Avval VideoView'dan ajratiladi, keyin yo'q qilinadi.
@@ -1610,6 +1632,9 @@ namespace WatchTorrent.ViewModels
             _hasStartedPlaying = false;
             _rateTransition?.Cancel();
             _rateTransition = null;
+            _rateDispatcher?.Dispose();
+            _rateDispatcher = null;
+            _rateDispatcherPlayer = null;
             _lastPlaybackTime = -1;
             _queuedStreamSeek = null;
             _streamSeekTarget = null;

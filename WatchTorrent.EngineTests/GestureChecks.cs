@@ -24,6 +24,15 @@ namespace WatchTorrent.EngineTests
             check(!page.Holding && !page.BadgeVisible && page.Taps == 1,
                 "pointer cancellation restores speed without a phantom tap");
 
+            page.Press();
+            await WaitForHold(page);
+            page.Release();
+            page.Press();
+            await WaitForHold(page);
+            page.Release();
+            check(!page.Holding && !page.BadgeVisible && page.Holds >= 3,
+                "repeated hold and release cycles cleanly return to normal speed");
+
             int holds = page.Holds;
             page.Press();
             page.Swipe();

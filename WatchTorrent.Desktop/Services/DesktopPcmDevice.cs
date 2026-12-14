@@ -58,7 +58,16 @@ internal static class DesktopPcmFactory
 
         public void Write(short[] samples, Func<bool> current)
         {
-            while (_buffer.BufferedDuration.TotalMilliseconds > 80 && current()) Thread.Sleep(2);
+            var deadline = Environment.TickCount64 + 400;
+            while (_buffer.BufferedDuration.TotalMilliseconds > 80 && current())
+            {
+                if (Environment.TickCount64 >= deadline)
+                {
+                    if ((int)_output.PlaybackState == 0) _output.Play();
+                    return;
+                }
+                Thread.Sleep(2);
+            }
             if (!current()) return;
             var bytes = new byte[samples.Length * sizeof(short)];
             Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);

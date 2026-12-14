@@ -11,14 +11,21 @@ public partial class PlayerPage
         DetachTouch();
         _touchView = view;
         view.Touch += OnTouch;
+        view.ViewDetachedFromWindow += OnTouchViewDetached;
     }
 
     private void DetachTouch()
     {
         CancelSurfaceInput();
-        if (_touchView != null) _touchView.Touch -= OnTouch;
+        if (_touchView != null)
+        {
+            _touchView.Touch -= OnTouch;
+            _touchView.ViewDetachedFromWindow -= OnTouchViewDetached;
+        }
         _touchView = null;
     }
+
+    private void OnTouchViewDetached(object? sender, Android.Views.View.ViewDetachedFromWindowEventArgs e) => CancelSurfaceInput();
 
     private void OnTouch(object? sender, Android.Views.View.TouchEventArgs e)
     {
@@ -39,10 +46,12 @@ public partial class PlayerPage
             case Android.Views.MotionEventActions.PointerDown:
                 EndTouch(null);
                 break;
+            case Android.Views.MotionEventActions.PointerUp when motion.PointerCount <= 1:
             case Android.Views.MotionEventActions.Up:
                 EndTouch(x);
                 break;
             case Android.Views.MotionEventActions.Cancel:
+            case Android.Views.MotionEventActions.Outside:
                 EndTouch(null);
                 break;
         }

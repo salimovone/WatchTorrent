@@ -218,12 +218,24 @@ internal sealed class MauiAppHost : IAppHost
         public void Write(short[] samples, Func<bool> current)
         {
             int offset = 0;
+            long stallStart = 0;
             while (offset < samples.Length && current())
             {
                 int written = _track.Write(samples, offset, samples.Length - offset, Android.Media.WriteMode.NonBlocking);
                 if (written < 0) throw new IOException($"AudioTrack write failed: {written}");
-                offset += written;
-                if (written == 0) Thread.Sleep(2);
+                if (written > 0)
+                {
+                    offset += written;
+                    stallStart = 0;
+                    continue;
+                }
+                if (stallStart == 0) stallStart = System.Environment.TickCount64;
+                else if (System.Environment.TickCount64 - stallStart >= 400)
+                {
+                    if (_track.PlayState != Android.Media.PlayState.Playing) _track.Play();
+                    return;
+                }
+                Thread.Sleep(2);
             }
         }
         public void Pause() => _track.Pause();
@@ -239,7 +251,16 @@ internal sealed class MauiAppHost : IAppHost
         public MauiPcmDevice() => _output.Init(_buffer);
         public void Write(short[] samples, Func<bool> current)
         {
-            while (_buffer.BufferedDuration.TotalMilliseconds > 80 && current()) Thread.Sleep(2);
+            var deadline = Environment.TickCount64 + 400;
+            while (_buffer.BufferedDuration.TotalMilliseconds > 80 && current())
+            {
+                if (Environment.TickCount64 >= deadline)
+                {
+                    if (_output.PlaybackState == NAudio.Wave.PlaybackState.Stopped) _output.Play();
+                    return;
+                }
+                Thread.Sleep(2);
+            }
             if (!current()) return;
             var bytes = new byte[samples.Length * sizeof(short)];
             Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);

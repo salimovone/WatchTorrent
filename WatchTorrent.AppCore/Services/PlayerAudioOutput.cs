@@ -80,7 +80,8 @@ public sealed class PlayerAudioOutput : IDisposable
 
     private void Drain(IntPtr opaque)
     {
-        while (!_closed && !_paused && (!_packets.IsEmpty || _writing)) Thread.Sleep(5);
+        var deadline = Environment.TickCount64 + 1000;
+        while (!_closed && !_paused && (!_packets.IsEmpty || _writing) && Environment.TickCount64 < deadline) Thread.Sleep(5);
         // Let the device play its final bounded buffer before VLC reports EOF.
         for (int i = 0; i < 40 && !_closed && !_paused; i++) Thread.Sleep(5);
     }
@@ -117,7 +118,12 @@ public sealed class PlayerAudioOutput : IDisposable
                     {
                         // The first PTS aligns sound with video. Subsequent PCM is
                         // contiguous; rate changes do not restart or empty the device.
-                        while (Current() && packet.Pts - _libVlc.Clock > 3000) _wake.WaitOne(2);
+                        var alignUntil = Environment.TickCount64 + 1200;
+                        while (Current() && packet.Pts - _libVlc.Clock is > 3000 and < 5_000_000
+                            && Environment.TickCount64 < alignUntil)
+                        {
+                            _wake.WaitOne(2);
+                        }
                         if (!Current()) continue;
                         device.Resume();
                         starting = false;
@@ -156,7 +162,8 @@ public sealed class PlayerAudioOutput : IDisposable
     public void Dispose()
     {
         Cancel();
-        _worker.GetAwaiter().GetResult();
+        try { _worker.Wait(1500); }
+        catch { }
         // Callbacks are detached by disposing/replacing the stopped VLC player.
     }
 }

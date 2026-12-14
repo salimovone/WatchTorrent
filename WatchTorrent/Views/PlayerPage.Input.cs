@@ -97,7 +97,6 @@ public partial class PlayerPage
     private void EndTouch(double? tapX)
     {
         _longPress?.Cancel();
-        _longPress?.Dispose();
         _longPress = null;
 
         var mode = _touchMode;
@@ -131,40 +130,55 @@ public partial class PlayerPage
     {
         _longPress?.Cancel();
         var longPress = _longPress = new CancellationTokenSource();
+        var token = longPress.Token;
 
         try
         {
-            await Task.Delay(LongPressMs, longPress.Token);
-        }
-        catch (TaskCanceledException)
-        {
-            return;
-        }
+            try
+            {
+                await Task.Delay(LongPressMs, token);
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
 
-        if (longPress.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.Pending)
-        {
-            return;
-        }
+            if (token.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.Pending)
+            {
+                return;
+            }
 
-        // Pauza yoki yuklanish paytida bosib turish hech narsa qilmaydi (qo'yib yuborilganda bosish ham hisoblanmaydi).
-        if (!_viewModel.BeginHoldSpeed())
-        {
-            _touchMode = TouchMode.Ignored;
+            // Pauza yoki yuklanish paytida bosib turish hech narsa qilmaydi (qo'yib yuborilganda bosish ham hisoblanmaydi).
+            if (!_viewModel.BeginHoldSpeed())
+            {
+                _touchMode = TouchMode.Ignored;
 
-            return;
-        }
+                return;
+            }
 
-        _touchMode = TouchMode.HoldSpeed;
-        _singleTap?.Cancel();
-        _lastTapAt = 0;
-        HideControls();
-        HoldSpeedBadge.Opacity = 1;
+            if (token.IsCancellationRequested || _isShutDown || _touchMode != TouchMode.Pending)
+            {
+                _viewModel.EndHoldSpeed();
+                return;
+            }
+
+            _touchMode = TouchMode.HoldSpeed;
+            _singleTap?.Cancel();
+            _lastTapAt = 0;
+            HideControls();
+            HoldSpeedBadge.Opacity = 1;
 #if ANDROID
-        _touchView?.PerformHapticFeedback(Android.Views.FeedbackConstants.LongPress);
+            _touchView?.PerformHapticFeedback(Android.Views.FeedbackConstants.LongPress);
 #elif IOS
-        using var feedback = new UIKit.UIImpactFeedbackGenerator(UIKit.UIImpactFeedbackStyle.Light);
-        feedback.ImpactOccurred();
+            using var feedback = new UIKit.UIImpactFeedbackGenerator(UIKit.UIImpactFeedbackStyle.Light);
+            feedback.ImpactOccurred();
 #endif
+        }
+        finally
+        {
+            if (ReferenceEquals(_longPress, longPress)) _longPress = null;
+            longPress.Dispose();
+        }
     }
 
     private void ShowLevel(string icon, double level)

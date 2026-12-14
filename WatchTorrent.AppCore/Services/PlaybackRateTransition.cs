@@ -49,3 +49,109 @@ internal sealed class PlaybackRateTransition(Func<float, bool> apply, float init
         _pending = null;
     }
 }
+
+/// <summary>
+/// Serializes native LibVLC rate changes on a background worker so hold-to-2x
+/// never blocks the UI thread and transient failures on release recover cleanly.
+/// </summary>
+internal sealed class PlaybackRateDispatcher : IDisposable
+{
+    private readonly Func<float, bool> _apply;
+    private readonly object _sync = new();
+    private readonly AutoResetEvent _wake = new(false);
+    private readonly Task _worker;
+    private float? _pending;
+    private long _generation;
+    private bool _closed;
+    private bool _workerExited;
+
+    public PlaybackRateDispatcher(Func<float, bool> apply)
+    {
+        _apply = apply;
+        _worker = Task.Factory.StartNew(Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    public bool Enqueue(float rate)
+    {
+        if (rate <= 0 || !float.IsFinite(rate)) return false;
+        lock (_sync)
+        {
+            if (_closed) return false;
+            _pending = rate;
+            _generation++;
+            if (!_workerExited) _wake.Set();
+        }
+        return true;
+    }
+
+    public void Cancel()
+    {
+        lock (_sync)
+        {
+            _pending = null;
+            _generation++;
+            _closed = true;
+            if (!_workerExited) _wake.Set();
+        }
+    }
+
+    private void Run()
+    {
+        try
+        {
+            while (true)
+            {
+                float? next;
+                long gen;
+                lock (_sync)
+                {
+                    if (_closed) return;
+                    next = _pending;
+                    gen = _generation;
+                    _pending = null;
+                }
+                if (next is not { } rate)
+                {
+                    _wake.WaitOne(20);
+                    continue;
+                }
+
+                bool ok = TryApply(rate);
+                for (int retry = 0; !ok && retry < 4; retry++)
+                {
+                    lock (_sync)
+                    {
+                        if (_closed || _pending != null || _generation != gen) break;
+                    }
+                    _wake.WaitOne(25);
+                    lock (_sync)
+                    {
+                        if (_closed || _pending != null || _generation != gen) break;
+                    }
+                    ok = TryApply(rate);
+                }
+            }
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                _workerExited = true;
+                _wake.Dispose();
+            }
+        }
+    }
+
+    private bool TryApply(float rate)
+    {
+        try { return _apply(rate); }
+        catch { return false; }
+    }
+
+    public void Dispose()
+    {
+        Cancel();
+        try { _worker.Wait(200); }
+        catch { }
+    }
+}

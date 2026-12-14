@@ -103,6 +103,40 @@ internal static class PlaybackNativeChecks
             check(continuousAudio.Error == null, "continuous PCM output resumes after an explicit pause");
         }
         finally { transition.Cancel(); continuousAudio.Cancel(); audioServer.Cancel(); audioPlayer.Stop(); }
+
+        using var stallSource = new PartialWave { AllReady = true };
+        using var stallServer = new TorrentMediaServer(stallSource);
+        using var stallPlayer = new MediaPlayer(vlc);
+        var stallingProbe = new AudioProbe();
+        var stallingAudio = new PlayerAudioOutput(stallPlayer, vlc, () => stallingProbe);
+        using var stallMedia = new Media(vlc, stallServer.Url, FromType.FromLocation);
+        stallMedia.AddOption(":network-caching=300");
+        using var rateDispatcher = new PlaybackRateDispatcher(rate => stallPlayer.SetRate(rate) == 0);
+        var stallTransition = new PlaybackRateTransition(rateDispatcher.Enqueue);
+        try
+        {
+            stallPlayer.Play(stallMedia);
+            await UntilAsync(() => Volatile.Read(ref stallingProbe.Packets) > 6, "stalling probe did not start");
+            stallTransition.Set(2f);
+            await Task.Delay(300);
+            stallingProbe.Stall = true;
+            await Task.Delay(150);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            check(stallTransition.Set(1f) && sw.ElapsedMilliseconds < 100,
+                "releasing 2x hold stays non-blocking even when PCM device stalls");
+            await Task.Delay(300);
+            check(Math.Abs(stallPlayer.Rate - 1f) < 0.05f,
+                "real VLC returns to 1x speed after hold release under PCM stall");
+            stallingProbe.Stall = false;
+        }
+        finally
+        {
+            stallTransition.Cancel();
+            rateDispatcher.Dispose();
+            stallingAudio.Dispose();
+            stallServer.Cancel();
+            stallPlayer.Stop();
+        }
     }
 
     private static async Task UntilAsync(Func<bool> condition, string error)
@@ -173,10 +207,12 @@ internal static class PlaybackNativeChecks
         public int Packets;
         public int Resets;
         public volatile bool Measure;
+        public volatile bool Stall;
         public int LongestSilence;
         private int _silence;
         public void Write(short[] samples, Func<bool> current)
         {
+            while (Stall && current()) Thread.Sleep(5);
             if (!current()) return;
             Interlocked.Increment(ref Packets);
             if (Measure)

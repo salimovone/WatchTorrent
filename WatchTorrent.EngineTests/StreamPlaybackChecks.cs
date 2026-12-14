@@ -27,6 +27,70 @@ internal static class StreamPlaybackChecks
         await Task.Delay(250);
         check(values.Count == applied, "stopping playback cancels all queued audio rate updates");
 
+        using (var gate = new ManualResetEventSlim(false))
+        {
+            var appliedRates = new List<float>();
+            using var dispatcher = new PlaybackRateDispatcher(r =>
+            {
+                gate.Wait();
+                lock (appliedRates) appliedRates.Add(r);
+                return true;
+            });
+            var nonBlocking = new PlaybackRateTransition(dispatcher.Enqueue);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            check(nonBlocking.Set(2f) && sw.ElapsedMilliseconds < 100,
+                "hold rate transition never blocks UI thread when native SetRate stalls");
+            await Task.Delay(250);
+            sw.Restart();
+            check(nonBlocking.Set(1f) && sw.ElapsedMilliseconds < 100,
+                "release rate transition returns immediately even while native SetRate is blocked");
+            gate.Set();
+            var deadline = Environment.TickCount64 + 2000;
+            while (Environment.TickCount64 < deadline)
+            {
+                lock (appliedRates)
+                {
+                    if (appliedRates.Count > 0 && Math.Abs(appliedRates[^1] - 1f) < 0.001f) break;
+                }
+                await Task.Delay(20);
+            }
+            lock (appliedRates)
+            {
+                check(appliedRates.Count > 0 && Math.Abs(appliedRates[^1] - 1f) < 0.001f,
+                    "coalesced rate dispatcher converges to released 1x speed once native call unblocks");
+            }
+            nonBlocking.Cancel();
+        }
+
+        {
+            int attempts = 0;
+            float lastOk = 2f;
+            using var dispatcher = new PlaybackRateDispatcher(r =>
+            {
+                attempts++;
+                if (attempts <= 2) return false;
+                lastOk = r;
+                return true;
+            });
+            dispatcher.Enqueue(1f);
+            var until = Environment.TickCount64 + 1500;
+            while (Math.Abs(lastOk - 1f) > 0.001f && Environment.TickCount64 < until) await Task.Delay(20);
+            check(Math.Abs(lastOk - 1f) < 0.001f && attempts >= 3,
+                "rate dispatcher retries transient failure on release until 1x succeeds");
+        }
+
+        {
+            using var stuck = new ManualResetEventSlim(false);
+            var dispatcher = new PlaybackRateDispatcher(_ => { stuck.Wait(2000); return true; });
+            dispatcher.Enqueue(2f);
+            await Task.Delay(30);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            dispatcher.Dispose();
+            check(sw.ElapsedMilliseconds < 600,
+                "disposing rate dispatcher does not hang UI thread if native call is still blocked");
+            stuck.Set();
+        }
+
         using var torrent = new WaitingTorrent();
         using var server = new TorrentMediaServer(torrent);
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
