@@ -16,14 +16,20 @@ namespace WatchTorrent.Views
         private const string PageStateScript =
             "(function () {" +
             "  if (document.readyState === 'loading') return 'loading';" +
+            "  var title = document.title || '';" +
             "  var challenge = typeof window._cf_chl_opt !== 'undefined'" +
-            "    || document.title.indexOf('Just a moment') >= 0" +
-            "    || !!document.querySelector('#challenge-form, #challenge-stage, #challenge-running, .cf-turnstile');" +
-            "  return challenge ? 'challenge' : 'ready';" +
+            "    || title.indexOf('Just a moment') >= 0" +
+            "    || title.indexOf('Checking your browser') >= 0" +
+            "    || title.indexOf('Attention Required') >= 0" +
+            "    || !!document.querySelector('#challenge-form, #challenge-stage, #challenge-running, .cf-turnstile, #cf-wrapper, [name=\"cf-turnstile-response\"]');" +
+            "  if (challenge) return 'challenge';" +
+            "  var hasBody = document.body && document.body.innerText && document.body.innerText.trim().length > 0;" +
+            "  return hasBody ? 'ready' : 'loading';" +
             "})()";
 
         // cf_clearance bo'lmasa ham sahifa shuncha tekshiruvda "tayyor" tursa — tekshiruv talab qilinmagan.
-        private const int ReadyChecksWithoutClearance = 3;
+        private const int ReadyChecksWithoutClearance = 5;
+        private const int ReadyChecksWithoutAnyCookie = 8;
 
         // Tekshiruv odatda bir necha soniyada o'tadi; shundan uzoq cho'zilsa yordam paneli ko'rsatiladi.
         private static readonly TimeSpan HelpDelay = TimeSpan.FromSeconds(20);
@@ -166,16 +172,20 @@ namespace WatchTorrent.Views
 
                 var cookies = await WebViewCookies.GetAsync(Browser, _url);
 
-                if (!cookies.Contains("cf_clearance=") && ++_readyChecks < ReadyChecksWithoutClearance)
+                var requiredChecks = string.IsNullOrWhiteSpace(cookies)
+                    ? ReadyChecksWithoutAnyCookie
+                    : ReadyChecksWithoutClearance;
+                if (!cookies.Contains("cf_clearance=", StringComparison.Ordinal) && ++_readyChecks < requiredChecks)
                 {
                     return;
                 }
 
                 var userAgent = await Browser.EvaluateJavaScriptAsync("navigator.userAgent");
+                var html = await Browser.EvaluateJavaScriptAsync("document.documentElement.outerHTML");
 
                 if (!string.IsNullOrEmpty(userAgent))
                 {
-                    _result.TrySetResult(new CloudflareClearance(userAgent, cookies));
+                    _result.TrySetResult(new CloudflareClearance(userAgent, cookies, html));
                 }
             }
             catch (Exception ex)

@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="WatchTorrent.EngineTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="Base\**" />
     <EmbeddedResource Remove="Base\**" />
     <None Remove="Base\**" />

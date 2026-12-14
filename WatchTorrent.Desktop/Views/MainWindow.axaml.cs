@@ -27,6 +27,7 @@ public partial class MainWindow : Window, ILocalized
     private UserControl _activeRootView;
     private TorrentDetailView? _detailView;
     private PlayerView? _playerView;
+    private Action? _onCloudflareCancel;
     private readonly PlayerWindowController _playerWindow;
 
     public MainWindow()
@@ -80,6 +81,7 @@ public partial class MainWindow : Window, ILocalized
         };
         Closing += async (_, _) =>
         {
+            _onCloudflareCancel?.Invoke();
             if (_playerView != null) await _playerView.ShutDownAsync();
         };
     }
@@ -240,8 +242,38 @@ public partial class MainWindow : Window, ILocalized
         _playerView.Focus();
     }
 
+    internal void ShowCloudflareOverlay(Control overlay, Action? onCancel = null)
+    {
+        _onCloudflareCancel = onCancel;
+        CloudflareHost.Content = overlay;
+        CloudflareHost.IsVisible = true;
+        overlay.Focus();
+    }
+
+    internal void HideCloudflareOverlay()
+    {
+        _onCloudflareCancel = null;
+        CloudflareHost.Content = null;
+        CloudflareHost.IsVisible = false;
+        if (_playerView != null && PlayerHost.IsVisible)
+        {
+            _playerView.Focus();
+        }
+        else
+        {
+            _activeRootView?.Focus();
+        }
+    }
+
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (CloudflareHost.IsVisible && e.Key == Key.Escape)
+        {
+            _onCloudflareCancel?.Invoke();
+            e.Handled = true;
+            return;
+        }
+
         if (_playerView != null && PlayerHost.IsVisible && _playerView.HandleKeyDown(e))
         {
             e.Handled = true;

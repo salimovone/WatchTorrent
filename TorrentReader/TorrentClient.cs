@@ -72,6 +72,15 @@ namespace TorrentReader
             set => _http.Clearance = value;
         }
 
+        /// <summary>
+        /// Server Set-Cookie orqali cookie'larni yangilaganda chaqiriladi (diskda saqlash uchun).
+        /// </summary>
+        public event Action<CloudflareClearance> ClearanceUpdated
+        {
+            add => _http.ClearanceUpdated += value;
+            remove => _http.ClearanceUpdated -= value;
+        }
+
         // ---- Qidiruv ----
 
         /// <summary>Torrentlarni nom bo'yicha qidiradi (page 1 dan boshlanadi).</summary>

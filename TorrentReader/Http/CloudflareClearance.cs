@@ -12,10 +12,14 @@ namespace TorrentReader.Http
         /// <summary>Domen cookie'lari "name=value; name2=value2" ko'rinishida (cf_clearance shu yerda).</summary>
         public string Cookies { get; }
 
-        public CloudflareClearance(string userAgent, string cookies)
+        /// <summary>Zarurat bo'lganda brauzer yuklagan tayyor HTML (HttpClient TLS bloklasa zaxira sifatida).</summary>
+        public string PrefetchedHtml { get; }
+
+        public CloudflareClearance(string userAgent, string cookies, string prefetchedHtml = null)
         {
             UserAgent = userAgent;
             Cookies = cookies;
+            PrefetchedHtml = prefetchedHtml;
         }
     }
 }

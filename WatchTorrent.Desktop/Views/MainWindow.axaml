@@ -105,5 +105,8 @@
 
     <!-- Full-window player host -->
     <ContentControl x:Name="PlayerHost" Grid.Row="1" IsVisible="False" />
+
+    <!-- Single-process in-window Cloudflare overlay -->
+    <ContentControl x:Name="CloudflareHost" Grid.Row="1" IsVisible="False" />
   </Grid>
 </Window>

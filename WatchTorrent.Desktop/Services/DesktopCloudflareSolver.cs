@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text.Json;
 using Avalonia.Threading;
 using TorrentReader.Http;
 using WatchTorrent.Desktop.Views;
@@ -12,7 +10,6 @@ internal sealed class DesktopCloudflareSolver(Func<MainWindow?> getMainWindow)
     private const string UserAgentKey = "cloudflare.user_agent";
     private const string CookiesKey = "cloudflare.cookies";
     private readonly SemaphoreSlim _solveLock = new(1, 1);
-    private DateTime _lastSolvedAt = DateTime.MinValue;
 
     public CloudflareClearance? LoadSaved()
     {
@@ -25,39 +22,42 @@ internal sealed class DesktopCloudflareSolver(Func<MainWindow?> getMainWindow)
         return new CloudflareClearance(userAgent, cookies);
     }
 
+    public void SaveClearance(CloudflareClearance? clearance)
+    {
+        if (clearance == null || string.IsNullOrWhiteSpace(clearance.UserAgent))
+        {
+            return;
+        }
+
+        AppHost.Current.Preferences.Set(UserAgentKey, clearance.UserAgent);
+        if (!string.IsNullOrWhiteSpace(clearance.Cookies))
+        {
+            AppHost.Current.Preferences.Set(CookiesKey, clearance.Cookies);
+        }
+    }
+
     public async Task<CloudflareClearance?> SolveAsync(Uri url)
     {
         await _solveLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (DateTime.UtcNow - _lastSolvedAt < TimeSpan.FromSeconds(15) && LoadSaved() is { } recent)
-            {
-                return recent;
-            }
-
             CloudflareClearance? clearance;
             if (OperatingSystem.IsWindows())
             {
-                var (handled, result) = await TrySolveWithWindowsWebViewAsync(url).ConfigureAwait(false);
-                clearance = handled ? result : await PromptFallbackAsync(url).ConfigureAwait(false);
+                var (handled, result) = await SolveOnUiThreadAsync(owner => TrySolveWithWindowsWebViewAsync(owner, url)).ConfigureAwait(false);
+                clearance = handled ? result : await SolveOnUiThreadAsync(owner => CloudflarePromptOverlay.ShowAsync(owner, url)).ConfigureAwait(false);
             }
             else if (OperatingSystem.IsLinux())
             {
-                var (handled, result) = await TrySolveWithWebKitAsync(url).ConfigureAwait(false);
-                clearance = handled ? result : await PromptFallbackAsync(url).ConfigureAwait(false);
+                var (handled, result) = await SolveOnUiThreadAsync(owner => LinuxWebKitCloudflareOverlay.TrySolveAsync(owner, url)).ConfigureAwait(false);
+                clearance = handled ? result : await SolveOnUiThreadAsync(owner => CloudflarePromptOverlay.ShowAsync(owner, url)).ConfigureAwait(false);
             }
             else
             {
-                clearance = await PromptFallbackAsync(url).ConfigureAwait(false);
+                clearance = await SolveOnUiThreadAsync(owner => CloudflarePromptOverlay.ShowAsync(owner, url)).ConfigureAwait(false);
             }
 
-            if (clearance != null)
-            {
-                AppHost.Current.Preferences.Set(UserAgentKey, clearance.UserAgent);
-                AppHost.Current.Preferences.Set(CookiesKey, clearance.Cookies);
-                _lastSolvedAt = DateTime.UtcNow;
-            }
-
+            SaveClearance(clearance);
             return clearance;
         }
         finally
@@ -66,97 +66,35 @@ internal sealed class DesktopCloudflareSolver(Func<MainWindow?> getMainWindow)
         }
     }
 
-    private static async Task<(bool Handled, CloudflareClearance? Clearance)> TrySolveWithWebKitAsync(Uri url)
+    private Task<TResult> SolveOnUiThreadAsync<TResult>(Func<MainWindow, Task<TResult>> action)
     {
-        try
-        {
-            var processPath = Environment.ProcessPath;
-            if (string.IsNullOrWhiteSpace(processPath)) return (false, null);
-
-            var psi = new ProcessStartInfo(processPath)
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = false
-            };
-
-            if (Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            {
-                var entryLocation = System.Reflection.Assembly.GetEntryAssembly()?.Location;
-                if (string.IsNullOrWhiteSpace(entryLocation)) return (false, null);
-                psi.ArgumentList.Add(entryLocation);
-            }
-
-            psi.ArgumentList.Add("--cloudflare-webview");
-            psi.ArgumentList.Add(url.ToString());
-
-            using var process = Process.Start(psi);
-            if (process == null) return (false, null);
-
-            var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
-            await process.WaitForExitAsync().ConfigureAwait(false);
-
-            if (process.ExitCode == 2)
-            {
-                // WebKitGTK is not available on this machine; fall back to manual prompt.
-                return (false, null);
-            }
-
-            if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
-            {
-                var parsed = JsonSerializer.Deserialize<WebKitClearanceResult>(output.Trim());
-                if (parsed != null && !string.IsNullOrWhiteSpace(parsed.UserAgent))
-                {
-                    return (true, new CloudflareClearance(parsed.UserAgent, parsed.Cookies ?? string.Empty));
-                }
-            }
-
-            // User closed the WebView window without completing verification.
-            return (true, null);
-        }
-        catch
-        {
-            return (false, null);
-        }
-    }
-
-    private Task<(bool Handled, CloudflareClearance? Clearance)> TrySolveWithWindowsWebViewAsync(Uri url)
-    {
-#if WT_WEBVIEW2
-        var tcs = new TaskCompletionSource<(bool, CloudflareClearance?)>();
+        var tcs = new TaskCompletionSource<TResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         Dispatcher.UIThread.Post(async () =>
         {
             try
             {
                 var owner = getMainWindow();
-                if (owner == null) { tcs.TrySetResult((false, null)); return; }
-                tcs.TrySetResult(await WindowsWebView2CloudflareWindow.TrySolveAsync(owner, url));
+                if (owner == null)
+                {
+                    tcs.TrySetResult(default!);
+                    return;
+                }
+                tcs.TrySetResult(await action(owner));
             }
-            catch
+            catch (Exception ex)
             {
-                tcs.TrySetResult((false, null));
+                tcs.TrySetException(ex);
             }
         });
         return tcs.Task;
+    }
+
+    private static Task<(bool Handled, CloudflareClearance? Clearance)> TrySolveWithWindowsWebViewAsync(MainWindow owner, Uri url)
+    {
+#if WT_WEBVIEW2
+        return WindowsWebView2CloudflareOverlay.TrySolveAsync(owner, url);
 #else
         return Task.FromResult<(bool, CloudflareClearance?)>((false, null));
 #endif
-    }
-
-    private Task<CloudflareClearance?> PromptFallbackAsync(Uri url)
-    {
-        var tcs = new TaskCompletionSource<CloudflareClearance?>();
-        Dispatcher.UIThread.Post(async () =>
-        {
-            try
-            {
-                var owner = getMainWindow();
-                if (owner == null) { tcs.TrySetResult(null); return; }
-                tcs.TrySetResult(await CloudflarePromptWindow.ShowAsync(owner, url));
-            }
-            catch (Exception ex) { tcs.TrySetException(ex); }
-        });
-        return tcs.Task;
     }
 }

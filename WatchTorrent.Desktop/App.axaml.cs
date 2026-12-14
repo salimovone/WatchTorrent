@@ -32,7 +32,9 @@ public partial class App : Application
         services.AddSingleton(sp =>
         {
             var solver = sp.GetRequiredService<DesktopCloudflareSolver>();
-            return new TorrentClient(solver.SolveAsync) { Clearance = solver.LoadSaved() };
+            var client = new TorrentClient(solver.SolveAsync) { Clearance = solver.LoadSaved() };
+            client.ClearanceUpdated += solver.SaveClearance;
+            return client;
         });
         services.AddSingleton(new TorrentPageCache(Path.Combine(AppHost.Current.AppDataDirectory, "torrent-pages")));
         services.AddSingleton<DownloadService>();

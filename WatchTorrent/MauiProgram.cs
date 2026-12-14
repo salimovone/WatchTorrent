@@ -52,7 +52,9 @@ namespace WatchTorrent
                 var solver = services.GetRequiredService<CloudflareSolver>();
 
                 // Saqlangan cf_clearance bo'lsa WebView har safar ochilmaydi.
-                return new TorrentClient(solver.SolveAsync) { Clearance = solver.LoadSaved() };
+                var client = new TorrentClient(solver.SolveAsync) { Clearance = solver.LoadSaved() };
+                client.ClearanceUpdated += solver.SaveClearance;
+                return client;
             });
             builder.Services.AddSingleton(new TorrentPageCache(Path.Combine(FileSystem.AppDataDirectory, "torrent-pages")));
             builder.Services.AddSingleton<DownloadService>();

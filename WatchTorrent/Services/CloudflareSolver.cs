@@ -25,6 +25,20 @@ namespace WatchTorrent.Services
             return new CloudflareClearance(userAgent, cookies);
         }
 
+        public void SaveClearance(CloudflareClearance? clearance)
+        {
+            if (clearance == null || string.IsNullOrWhiteSpace(clearance.UserAgent))
+            {
+                return;
+            }
+
+            Preferences.Default.Set(UserAgentKey, clearance.UserAgent);
+            if (!string.IsNullOrWhiteSpace(clearance.Cookies))
+            {
+                Preferences.Default.Set(CookiesKey, clearance.Cookies);
+            }
+        }
+
         public Task<CloudflareClearance?> SolveAsync(Uri url)
         {
             // TorrentClient bu metodni fon oqimidan chaqiradi.
@@ -49,11 +63,7 @@ namespace WatchTorrent.Services
                     await navigation.PopModalAsync();
                 }
 
-                if (clearance != null)
-                {
-                    Preferences.Default.Set(UserAgentKey, clearance.UserAgent);
-                    Preferences.Default.Set(CookiesKey, clearance.Cookies);
-                }
+                SaveClearance(clearance);
 
                 return clearance;
             });

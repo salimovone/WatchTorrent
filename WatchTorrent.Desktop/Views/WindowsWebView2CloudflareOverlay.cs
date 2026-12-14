@@ -1,137 +1,110 @@
 #if WT_WEBVIEW2
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Microsoft.Web.WebView2.Core;
 using TorrentReader.Http;
 using WatchTorrent.Platform;
-using L = WatchTorrent.Core.Localization.AppText;
 
 namespace WatchTorrent.Desktop.Views;
 
-internal sealed class WindowsWebView2CloudflareWindow : Window
+internal sealed class WindowsWebView2CloudflareOverlay : UserControl
 {
     private const string PageStateScript =
         "(function () {" +
         "  if (document.readyState === 'loading') return 'loading';" +
+        "  var title = document.title || '';" +
         "  var challenge = typeof window._cf_chl_opt !== 'undefined'" +
-        "    || document.title.indexOf('Just a moment') >= 0" +
-        "    || !!document.querySelector('#challenge-form, #challenge-stage, #challenge-running, .cf-turnstile');" +
-        "  return challenge ? 'challenge' : 'ready';" +
+        "    || title.indexOf('Just a moment') >= 0" +
+        "    || title.indexOf('Checking your browser') >= 0" +
+        "    || title.indexOf('Attention Required') >= 0" +
+        "    || !!document.querySelector('#challenge-form, #challenge-stage, #challenge-running, .cf-turnstile, #cf-wrapper, [name=\"cf-turnstile-response\"]');" +
+        "  if (challenge) return 'challenge';" +
+        "  var hasBody = document.body && document.body.innerText && document.body.innerText.trim().length > 0;" +
+        "  return hasBody ? 'ready' : 'loading';" +
         "})()";
-
-    private const int ReadyChecksWithoutClearance = 3;
 
     private readonly Uri _url;
     private readonly WebView2Host _host;
     private readonly DispatcherTimer _timer;
+    private readonly TextBlock _statusText;
+    private readonly Border _helpBanner;
+    private readonly TaskCompletionSource<(bool Handled, CloudflareClearance? Clearance)> _tcs =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private CoreWebView2Controller? _controller;
     private CoreWebView2? _core;
     private bool _checking;
     private bool _closed;
-    private bool _initFailed;
+    private bool _initStarted;
     private int _readyChecks;
-    private CloudflareClearance? _clearance;
+    private DateTime _attemptStartedAt = DateTime.UtcNow;
 
-    private WindowsWebView2CloudflareWindow(Uri url)
+    private WindowsWebView2CloudflareOverlay(Uri url)
     {
         _url = url;
-        Title = "WatchTorrent — " + L.Get("Cloudflare tekshiruvi");
-        Width = 1040;
-        Height = 760;
-        MinWidth = 640;
-        MinHeight = 480;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.Parse("#111213"));
-
-        var reloadBtn = new Button { Content = L.Get("Qayta yuklash"), Classes = { "ghost" } };
-        reloadBtn.Click += (_, _) => Navigate();
-
-        var resetBtn = new Button { Content = L.Get("Cookie tozalash"), Classes = { "ghost" } };
-        resetBtn.Click += async (_, _) => await ResetAndNavigateAsync();
-
-        var cancelBtn = new Button { Content = L.Get("Bekor qilish"), Classes = { "ghost" } };
-        cancelBtn.Click += (_, _) => Close();
-
-        var header = new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#181A1C")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#2A2D30")),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(16, 10),
-            Child = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = L.Get("Cloudflare tekshiruvi"),
-                        VerticalAlignment = VerticalAlignment.Center,
-                        FontSize = 15,
-                        FontWeight = FontWeight.SemiBold,
-                        Foreground = Brushes.White
-                    },
-                    new StackPanel
-                    {
-                        [Grid.ColumnProperty] = 1,
-                        Orientation = Orientation.Horizontal,
-                        Spacing = 8,
-                        Children = { reloadBtn, resetBtn, cancelBtn }
-                    }
-                }
-            }
-        };
-
         _host = new WebView2Host();
         _host.SizeChanged += (_, _) => UpdateControllerBounds();
+        _host.HandleReady += async () => await EnsureInitializedAsync();
 
-        var layout = new Grid
-        {
-            RowDefinitions = new RowDefinitions("Auto,*")
-        };
-        layout.Children.Add(header);
-        Grid.SetRow(_host, 1);
-        layout.Children.Add(_host);
-        Content = layout;
+        Content = CloudflareOverlayShell.BuildChrome(
+            _host,
+            Navigate,
+            async () => await ResetAndNavigateAsync(),
+            () => Complete(true, null),
+            out _statusText,
+            out _helpBanner);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += async (_, _) => await CheckReadyAsync();
 
-        Opened += async (_, _) => await InitializeAsync();
-        ScalingChanged += (_, _) => UpdateControllerBounds();
-        Closing += (_, _) =>
-        {
-            _closed = true;
-            _timer.Stop();
-            DisposeController();
-        };
+        Loaded += async (_, _) => await EnsureInitializedAsync();
+        Unloaded += (_, _) => Shutdown();
     }
 
-    public static async Task<(bool Handled, CloudflareClearance? Clearance)> TrySolveAsync(Window owner, Uri url)
+    public static async Task<(bool Handled, CloudflareClearance? Clearance)> TrySolveAsync(MainWindow owner, Uri url)
     {
-        var window = new WindowsWebView2CloudflareWindow(url);
-        await window.ShowDialog(owner);
-        return window._initFailed ? (false, null) : (true, window._clearance);
-    }
-
-    private async Task InitializeAsync()
-    {
+        var overlay = new WindowsWebView2CloudflareOverlay(url);
+        owner.ShowCloudflareOverlay(overlay, () => overlay.Complete(true, null));
         try
         {
-            var handle = _host.Handle;
-            if (handle == IntPtr.Zero)
-            {
-                _initFailed = true;
-                Close();
-                return;
-            }
+            return await overlay._tcs.Task;
+        }
+        finally
+        {
+            overlay.Shutdown();
+            owner.HideCloudflareOverlay();
+        }
+    }
 
+    private void Complete(bool handled, CloudflareClearance? clearance)
+    {
+        if (_closed) return;
+        _tcs.TrySetResult((handled, clearance));
+        Shutdown();
+    }
+
+    private void Shutdown()
+    {
+        if (_closed) return;
+        _closed = true;
+        _timer.Stop();
+        DisposeController();
+        _tcs.TrySetResult((true, null));
+    }
+
+    private async Task EnsureInitializedAsync()
+    {
+        if (_closed || _initStarted || _host.Handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        _initStarted = true;
+        try
+        {
             var userData = Path.Combine(AppHost.Current.CacheDirectory, "WebView2");
             Directory.CreateDirectory(userData);
             var env = await CoreWebView2Environment.CreateAsync(null, userData);
@@ -155,8 +128,7 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
         {
             if (!_closed)
             {
-                _initFailed = true;
-                Close();
+                Complete(false, null);
             }
         }
     }
@@ -164,7 +136,7 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
     private void UpdateControllerBounds()
     {
         if (_controller == null) return;
-        var scale = VisualRoot?.RenderScaling ?? 1.0;
+        var scale = (TopLevel.GetTopLevel(this) ?? VisualRoot as TopLevel)?.RenderScaling ?? 1.0;
         var width = Math.Max(1, (int)Math.Ceiling(_host.Bounds.Width * scale));
         var height = Math.Max(1, (int)Math.Ceiling(_host.Bounds.Height * scale));
         _controller.Bounds = new System.Drawing.Rectangle(0, 0, width, height);
@@ -174,6 +146,8 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
     {
         if (_core == null || _closed) return;
         _readyChecks = 0;
+        _attemptStartedAt = DateTime.UtcNow;
+        _helpBanner.IsVisible = false;
         _core.Navigate(_url.ToString());
     }
 
@@ -193,7 +167,7 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
 
     private async Task CheckReadyAsync()
     {
-        if (_closed || _checking || _core == null || _clearance != null) return;
+        if (_closed || _checking || _core == null) return;
         _checking = true;
         try
         {
@@ -202,6 +176,10 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
             if (state != "ready")
             {
                 _readyChecks = 0;
+                if (DateTime.UtcNow - _attemptStartedAt > CloudflareOverlayShell.HelpDelay)
+                {
+                    _helpBanner.IsVisible = true;
+                }
                 return;
             }
 
@@ -210,7 +188,7 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
                 : _url.GetLeftPart(UriPartial.Authority);
             var cookies = await _core.CookieManager.GetCookiesAsync(authority);
             var cookieHeader = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
-            if (!cookieHeader.Contains("cf_clearance=", StringComparison.Ordinal) && ++_readyChecks < ReadyChecksWithoutClearance)
+            if (!CloudflareOverlayShell.ShouldAcceptCookies(cookieHeader, ref _readyChecks))
             {
                 return;
             }
@@ -219,8 +197,17 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
             var userAgent = JsonSerializer.Deserialize<string>(rawUa);
             if (string.IsNullOrWhiteSpace(userAgent)) return;
 
-            _clearance = new CloudflareClearance(userAgent, cookieHeader);
-            Close();
+            string? html = null;
+            try
+            {
+                var rawHtml = await _core.ExecuteScriptAsync("document.documentElement.outerHTML");
+                html = JsonSerializer.Deserialize<string>(rawHtml);
+            }
+            catch
+            {
+            }
+
+            Complete(true, new CloudflareClearance(userAgent, cookieHeader, html));
         }
         catch
         {
@@ -246,6 +233,7 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
         private const int WsClipChildren = 0x02000000;
 
         public IntPtr Handle { get; private set; }
+        public event Action? HandleReady;
 
         protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
         {
@@ -262,7 +250,9 @@ internal sealed class WindowsWebView2CloudflareWindow : Window
                 IntPtr.Zero,
                 GetModuleHandleW(null),
                 IntPtr.Zero);
-            return new PlatformHandle(Handle, "HWND");
+            var handle = Handle;
+            Dispatcher.UIThread.Post(() => HandleReady?.Invoke());
+            return new PlatformHandle(handle, "HWND");
         }
 
         protected override void DestroyNativeControlCore(IPlatformHandle control)
